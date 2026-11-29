@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.9.5] - 2026-11-28
 
 ### Changed
 - Checkpoint stop (the "~15 tool calls without a write / without a conclusion" rule in the seven
