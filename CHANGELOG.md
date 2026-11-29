@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+- Checkpoint stop (the "~15 tool calls without a write / without a conclusion" rule in the seven
+  implementer and deep prompts): the worker writes its settled partial state to
+  `${TMPDIR:-/tmp}/dwk-checkpoints/<project-dir-name>-<task-slug>-<attempt-id>.md` before
+  returning the report, so the state survives a dead session; the name is unique per project,
+  task and attempt id, the first line is a marker
+  `attempt <attempt-id> | <task-slug> | <project-dir-name>` checked against the ledger line, the
+  directory is mode 0700 and the file mode 0600, written through a fresh temp file moved into
+  place (a pre-existing non-regular target is refused, and the plain report is returned
+  instead). Dev-workflow §7 recovery reads that file first when the return names it or never
+  arrived, and derives the path from the ledger line's attempt id and task/step field; a failed
+  checkpoint write still returns the factual report.
+
 ## [0.9.4] - 2026-11-28
 
 ### Changed

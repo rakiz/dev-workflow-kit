@@ -27,7 +27,10 @@
 #      the key is pruned, the file outside the project is left untouched;
 #  10. the /dwk placeholder rewrite keeps `|`, `&` and `\` in paths literal;
 #  11. a symlinked .opencode refuses the whole install (non-zero, nothing
-#      written outside); a symlinked CONVENTIONS.md reports no stale verdict.
+#      written outside); a symlinked CONVENTIONS.md reports no stale verdict;
+#  12. the checkpoint clause: the seven prompts carry one byte-identical path
+#      template and one byte-identical marker template, and SKILL.md §7 carries
+#      the same marker (a divergent copy fails the check).
 
 set -u
 
@@ -358,6 +361,42 @@ rm -rf "$HS/.git/hooks" && ln -s "$HSOUT" "$HS/.git/hooks"
 "$INIT" --update "$HS" </dev/null >"$TMP_ROOT/last.out" 2>&1
 grep -q "pre-commit hook: path traverses a symlink" "$TMP_ROOT/last.out" && ok "hooks link: refusal warning printed" || bad "hooks link: no refusal warning"
 [[ -z "$(ls -A "$HSOUT")" ]] && ok "hooks link: nothing written through the symlinked hooks dir" || bad "hooks link: files written outside"
+
+echo "== 12. checkpoint clause: one path template, one marker template (drift guard)"
+# The canonical forms live here (one copy for the check): every one of the seven
+# prompts must carry them byte-identically, and SKILL.md §7 must carry the same
+# marker. A divergent copy in any of them fails the check.
+CKPT_PATH_TPL='${TMPDIR:-/tmp}/dwk-checkpoints/<project-dir-name>-<task-slug>-<attempt-id>.md'
+CKPT_MARKER_TPL='attempt <attempt-id> | <task-slug> | <project-dir-name>'
+CKPT_PROMPTS=(
+  "workflow/agent/impl.md"
+  "workflow/agent/deep.md"
+  "roster/global-agent/cheap-code.md"
+  "roster/global-agent/cheap-mech.md"
+  "roster/global-agent/strong-code.md"
+  "roster/global-agent/strong-code-alternative.md"
+  "roster/global-agent/strong-code-alternative2.md"
+)
+ckpt_problems=""
+for f in "${CKPT_PROMPTS[@]}"; do
+  p="$KIT_DIR/$f"
+  n_path="$(grep -oF "$CKPT_PATH_TPL" "$p" | wc -l | tr -d ' ')"
+  n_mark="$(grep -oF "$CKPT_MARKER_TPL" "$p" | wc -l | tr -d ' ')"
+  [[ "$n_path" -eq 1 ]] || ckpt_problems="$ckpt_problems"$'\n'"    $f: path template x$n_path (want 1)"
+  [[ "$n_mark" -eq 1 ]] || ckpt_problems="$ckpt_problems"$'\n'"    $f: marker template x$n_mark (want 1)"
+  # a placeholder-bearing path literal other than the canonical one is a drift
+  while IFS= read -r lit; do
+    [[ "$lit" == "$CKPT_PATH_TPL" ]] || ckpt_problems="$ckpt_problems"$'\n'"    $f: divergent path literal: $lit"
+  done < <(grep -oE '[^ `]*dwk-checkpoints/[^ `]*' "$p" | grep -F '<' | sort -u)
+done
+skill7="$(awk '/^## 7\./,/^## 8\./' "$KIT_DIR/workflow/skill/dev-workflow/SKILL.md")"
+[[ "$skill7" == *"$CKPT_MARKER_TPL"* ]] || ckpt_problems="$ckpt_problems"$'\n'"    SKILL.md 7: marker template missing"
+[[ "$skill7" == *"$CKPT_PATH_TPL"* ]] || ckpt_problems="$ckpt_problems"$'\n'"    SKILL.md 7: path template missing"
+if [[ -z "$ckpt_problems" ]]; then
+  ok "ckpt: 7 prompts + SKILL.md 7 carry one path template and one marker template"
+else
+  bad "ckpt: the checkpoint clause diverged:$ckpt_problems"
+fi
 
 echo "smoke: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]
