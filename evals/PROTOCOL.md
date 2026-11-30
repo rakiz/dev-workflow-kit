@@ -96,6 +96,7 @@ never in this public repo; grep for leakage before campaigns (§3.8 of BENCH-V3-
    model (blue = seat holder, grey = no seat, hollow = single run), dotted
    frontier line, seat names on HOVER only. Plus O (text block, no chart) and
    the "why the best-and-cheaper is not always the seat" table.
+2b. `#context-profile` — implied input $ per MTok by context size (one curve per model whose catalog prices reproduce the recorded cost), its table and an exclusion footnote. Generated from `context-profile.tsv`; `verify-charts.py` regenerates it and compares byte for byte.
 3. `#codes` — the 5 bench definitions, one line each.
 4. `#matrix` — all measurements (Model, Effort, O, IR, DR2, I2, D, cost).
    Model-cell rowspans: first row of each block, 8 tds; continuation rows 7 tds.
@@ -104,7 +105,7 @@ never in this public repo; grep for leakage before campaigns (§3.8 of BENCH-V3-
 
 **Regeneration procedure (the part that keeps getting broken):**
 - Chart data lives in `evals/gen-charts.py` (CHARTS lists) — edit data there,
-  run `python3 gen-charts.py`, it rewrites ONLY the `#charts` section.
+  run `python3 gen-charts.py`, it rewrites the `#charts` section (with `#ops`) and re-inserts the `#context-profile` section (before `#codes`) from `evals/context-profile.tsv`, which `evals/context-profile.py` writes from the local opencode session store (a point-in-time snapshot of a live store; its header line identifies the snapshot).
 - Matrix/roster updates: edit the existing rows in place. Never regenerate
   the file from scratch, never `git checkout` a dirty tree, never delete
   sections to "simplify". History belongs in `EVALS.md`, not in deleting.

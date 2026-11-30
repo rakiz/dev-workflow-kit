@@ -695,7 +695,272 @@ def ops_section_html():
     return "\n".join(out)
 
 
+# ---- Context price: implied input $ per MTok by context size (production telemetry) ----
+# Numbers come from context-profile.py (the committed TSV, a point-in-time snapshot of a
+# live store); this renders them only. Verify-charts regenerates this section from the TSV
+# and compares it byte-for-byte with the published one (all cells, all points).
+CP_TSV = os.path.join(_HERE, "context-profile.tsv")
+CP_BUCKETS = ["0-50K", "50-100K", "100-200K", "200-400K", "400-800K", "800K-1M"]
+CP_REP = [22_400, 70_700, 141_400, 282_800, 565_700, 894_400]  # geometric midpoints (x position)
+CP_PROVIDER = {"github-copilot": "copilot", "fireworks-ai": "fireworks", "ai-gateway-misc": "gateway"}
+CP_COLORS = ["#b3261e", "#e11d48", "#d97706", "#a16207", "#1a7f37", "#0891b2", "#0b57d0",
+             "#6d28d9", "#c2185b", "#52525b", "#14b8a6", "#65a30d", "#7c3aed"]
+CP_W, CP_H, CP_L, CP_R, CP_T, CP_B = 1200, 540, 80, 240, 30, 60
+CP_Y_LO, CP_Y_HI = 0.001, 1.0   # log y: $0.001 .. $1 per MTok
+CP_BUCKET_MIN_N = 30            # must match context-profile.py MIN_BUCKET_N
+HAIKU_KEY = ("github-copilot", "claude-haiku-5.5")
+MINIMAX_KEY = ("fireworks-ai", "accounts/fireworks/models/minimax-m3p1-flash")
+GEMINI_KEY = ("github-copilot", "gemini-3.8-flash")
+# exclusion-note prefixes (context-profile.py R_* strings) -> footnote groups
+CP_GROUPS = [
+    ("zero", "no price recorded"),
+    ("unknown", "no catalog entry for this provider (coherence"),
+    ("drift", "price drift"),
+    ("mixed", "mixed price regimes"),
+    ("volume", "fewer than 3 buckets"),
+]
+
+
+def cp_label(prov, model, note=""):
+    """Series label; an admitted-alias model carries an '(alias)' marker."""
+    base = f"{CP_PROVIDER.get(prov, prov)}/{model.replace('accounts/fireworks/models/', '')}"
+    return base + (" (alias)" if note.startswith("admitted-alias") else "")
+
+
+def cp_admitted(curves):
+    """[(label, note)] for the admitted-alias models, in TSV order."""
+    return [(cp_label(prov, model), rows[0][7]) for (prov, model), rows in curves.items()
+            if rows and rows[0][7].startswith("admitted-alias")]
+
+
+def read_cp_tsv(path=None):
+    """(meta, rows): the snapshot header line (if present) as a dict, then the TSV rows."""
+    with open(path or CP_TSV, encoding="utf-8", newline="") as fh:
+        lines = fh.read().splitlines()
+    meta = {}
+    if lines and lines[0].startswith("#snapshot"):
+        for tok in lines[0].split()[1:]:
+            k, _, v = tok.partition("=")
+            meta[k] = v
+        lines = lines[1:]
+    return meta, list(csv.DictReader(lines, delimiter="\t"))
+
+
+def load_context_profile():
+    """(curves, concentration, excluded, meta).
+    curves = {(prov, model): [(bucket, n, cost, ctx, implied_or_None, owner_or_None, cr_share_or_None, status_note)]}
+    status_note = "" for a catalog-priced model, the admitted-alias text otherwise.
+    concentration = {class: (sessions, cost)}; excluded = [(prov, model, n, cost, note)]."""
+    meta, rows = read_cp_tsv()
+    curves, conc, excluded = {}, {}, []
+    for r in rows:
+        if r["kind"] == "curve":
+            f = lambda k: float(r[k]) if r[k] else None
+            curves.setdefault((r["provider"], r["model"]), []).append(
+                (r["bucket"], int(r["n_messages"]), float(r["cost_usd"]), int(r["ctx_tokens"] or 0),
+                 f("implied_input_usd_per_mtok"), f("implied_incl_cachewrite_usd_per_mtok"),
+                 f("cache_read_share"), r["note"]))
+        elif r["kind"] == "concentration":
+            conc[r["bucket"]] = (int(r["n_messages"]), float(r["cost_usd"]))
+        elif r["kind"] == "excluded":
+            excluded.append((r["provider"], r["model"], int(r["n_messages"]), float(r["cost_usd"]), r["note"]))
+    return curves, conc, excluded, meta
+
+
+def cp_value(curves, key, b):
+    """The implied value of one curve bucket, or None (missing model or bucket: never KeyError)."""
+    rows = curves.get(key)
+    if not rows or b >= len(rows):
+        return None
+    return rows[b][4]
+
+
+def _cp_y(v):
+    """Log y: $0.001 at the bottom, $1 at the top."""
+    lo, hi = math.log10(CP_Y_LO), math.log10(CP_Y_HI)
+    return CP_T + (1 - (math.log10(v) - lo) / (hi - lo)) * (CP_H - CP_T - CP_B)
+
+
+def _cp_x(ctx):
+    """Log x over 10K-1M context."""
+    return CP_L + (math.log10(ctx) - 4) / 2 * (CP_W - CP_L - CP_R)
+
+
+def cp_n_dy(i):
+    """Vertical offset of a model's n label under its point: 4 slots, so the labels of
+    models sharing a bucket column do not sit on each other."""
+    return 13 + (i % 4) * 9
+
+
+def cp_series(curves):
+    """The drawn series in order: (index, key, sorted bucket points). Shared with verify."""
+    order = sorted(curves.items(), key=lambda kv: -max((r[4] or 0) for r in kv[1]))
+    out = []
+    for i, (key, rows) in enumerate(order):
+        pts = [(b, r) for b, r in enumerate(rows) if r[4] is not None]
+        if pts:
+            out.append((i, key, pts))
+    return out
+
+
+def context_profile_svg(curves):
+    o = [f'<svg width="{CP_W}" height="{CP_H}" viewBox="0 0 {CP_W} {CP_H}" role="img" aria-label="Implied input price per million context tokens, one curve per model (production telemetry, log scale)" font-family="system-ui" font-size="12" style="max-width:100%;height:auto">']
+    for v, lab in [(0.001, "$0.001"), (0.01, "$0.01"), (0.1, "$0.10"), (1, "$1")]:
+        y = _cp_y(v)
+        o.append(f'<line x1="{CP_L}" x2="{CP_W - CP_R}" y1="{y:.1f}" y2="{y:.1f}" stroke="#e5e7eb"/>')
+        o.append(f'<text x="{CP_L - 8}" y="{y + 4:.1f}" text-anchor="end" fill="#555">{lab}</text>')
+    for edge, lab in [(50_000, "50K"), (100_000, "100K"), (200_000, "200K"), (400_000, "400K"), (800_000, "800K")]:
+        x = _cp_x(edge)
+        o.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{CP_T}" y2="{CP_H - CP_B}" stroke="{"#9ca3af" if edge == 100_000 else "#f1f5f9"}" stroke-dasharray="{"4 3" if edge == 100_000 else ""}"/>')
+        o.append(f'<text x="{x:.1f}" y="{CP_H - CP_B + 18}" text-anchor="middle" fill="#555">{lab}</text>')
+    o.append(f'<line x1="{CP_L}" x2="{CP_W - CP_R}" y1="{CP_H - CP_B}" y2="{CP_H - CP_B}" stroke="#333"/>')
+    o.append(f'<line x1="{CP_L}" x2="{CP_L}" y1="{CP_T}" y2="{CP_H - CP_B}" stroke="#333"/>')
+    o.append(f'<text x="{(CP_L + CP_W - CP_R) / 2:.0f}" y="{CP_H - 12}" text-anchor="middle" fill="#333">context per request (input + cache read + cache write tokens, log scale; points at each bucket\'s midpoint)</text>')
+    o.append(f'<text transform="translate(16 {(CP_T + CP_H - CP_B) / 2:.0f}) rotate(-90)" text-anchor="middle" fill="#333">implied input $ per million tokens (log scale)</text>')
+    ends = []
+    for i, key, pts in cp_series(curves):
+        prov, model = key
+        col = CP_COLORS[i % len(CP_COLORS)]
+        is_haiku = key == HAIKU_KEY
+        xy = [(_cp_x(CP_REP[b]), _cp_y(r[4]), b, r) for b, r in pts]
+        lab = cp_label(prov, model, pts[0][1][7])
+        w = 3 if is_haiku else 1.6
+        o.append(f'<polyline class="cp-curve" points="{" ".join(f"{x:.1f},{y:.1f}" for x, y, *_ in xy)}" fill="none" stroke="{col}" stroke-width="{w}"/>')
+        for x, y, b, r in xy:
+            bucket, n, cost, ctx, usd, _own, _crs, _note = r
+            tip = html.escape(
+                f'{prov}/{model} · ctx {CP_BUCKETS[b]}: ${usd:.4f} implied input per MTok · n={n} messages · '
+                f'recorded cost ${cost:.2f} over {ctx / 1e6:.2f}M ctx tokens', quote=True)
+            o.append(f'<circle class="pt" data-tip="{tip}" cx="{x:.1f}" cy="{y:.1f}" r="3.5" fill="{col}"/>')
+            o.append(f'<text class="cp-n" x="{x:.1f}" y="{y + cp_n_dy(i):.1f}" text-anchor="middle" fill="#6b7280" font-size="9">n={n}</text>')
+        ends.append([xy[-1][1], xy[-1][0], lab, col, is_haiku])
+    ends.sort(key=lambda e: e[0])   # end labels, de-overlapped vertically (min 13px apart)
+    prev = -1e9
+    for y_end, x_end, lab, col, is_haiku in ends:
+        y_lab = max(y_end + 4, prev + 13)
+        prev = y_lab
+        fw = ' font-weight="700"' if is_haiku else ""
+        o.append(f'<text x="{x_end + 8:.1f}" y="{y_lab:.1f}" fill="{col}"{fw}>{html.escape(lab)}</text>')
+    o.append('</svg>')
+    return "\n".join(o)
+
+
+def cp_groups(excluded):
+    """Excluded models counted per footnote group (prefix match on the TSV note)."""
+    out = {g: 0 for g, _ in CP_GROUPS}
+    for *_rest, note in excluded:
+        for g, prefix in CP_GROUPS:
+            if note.startswith(prefix):
+                out[g] += 1
+                break
+    return out
+
+
+def cp_footnote(excluded):
+    """The one-line footnote, honest wording: the groups are measured, not assumed."""
+    g = cp_groups(excluded)
+    return (f"Excluded (no curve, no table row; no curve without reproducible pricing): "
+            f"{g['zero']} with no price recorded (cost $0 on every message with tokens); "
+            f"{g['unknown']} with no catalog entry for their provider and no coherent alias fit (coherence not established); "
+            f"{g['drift']} price drift (one constant multiple fits); "
+            f"{g['mixed']} mixed price regimes (the catalog multiple changes between messages); "
+            f"{g['volume']} below the volume rule. Full list in context-profile.tsv.")
+
+
+def cp_snapshot_text(meta):
+    if not meta:
+        return "Snapshot identity missing from the TSV (regenerate with evals/context-profile.py)."
+    return (f"Snapshot: generated {meta.get('generated', '?')}, store at {meta.get('messages_total', '?')} "
+            f"messages, newest message {meta.get('newest', '?')}; {meta.get('over_1m_messages', '?')} messages above 1M context "
+            f"not bucketed. The store is live: verify-charts reports its drift from this snapshot.")
+
+
+def context_profile_section(curves=None, conc=None, excluded=None, meta=None):
+    if curves is None:
+        curves, conc, excluded, meta = load_context_profile()
+    conc = conc or {}
+    excluded = excluded or []
+    keys = [key for _i, key, _p in cp_series(curves)]
+    keys_all = sorted(curves.keys(), key=lambda k: -max((r[4] or 0) for r in curves[k]))
+    rows = []
+    for k in keys_all:
+        cells = []
+        for (bucket, n, cost, ctx, u, _o, _c, _note) in curves[k]:
+            cells.append(f'<td>{"n.v." if u is None else f"{u:.4f} (n={n})"}</td>')
+        rows.append(f'<tr><td>{html.escape(cp_label(k[0], k[1], curves[k][0][7]))}</td>' + "".join(cells) + '</tr>')
+    head = "".join(f"<th>{html.escape(b)}</th>" for b in CP_BUCKETS)
+    table = (f'<table class="matrix"><thead><tr><th>Provider/model</th>{head}</tr></thead>'
+             f'<tbody>' + "".join(rows) + '</tbody></table>')
+    admitted = cp_admitted(curves)
+    adm_text = "".join(
+        f"Admitted via fitted alias: {html.escape(lab)} ({html.escape(note.split(': ', 1)[1])}). "
+        for lab, note in admitted)
+    findings = []
+    h1, h2 = cp_value(curves, HAIKU_KEY, 1), cp_value(curves, HAIKU_KEY, 2)
+    tail = [cp_value(curves, HAIKU_KEY, b) for b in range(2, 6)]
+    tail = [v for v in tail if v is not None]
+    if h1 and h2 and tail:
+        findings.append(
+            f"Haiku's price steps at 100K: ${h1:.4f} per MTok at 50-100K, ${h2:.4f} at 100-200K "
+            f"(x{h2 / h1:.1f}, the catalog's 5x tier), then "
+            + (f"flat at ${min(tail):.4f} to 800K+." if round(max(tail), 4) == round(min(tail), 4)
+               else f"flat to 800K+ (${min(tail):.4f}-${max(tail):.4f})."))
+    else:
+        findings.append("Haiku step: the haiku curve is missing or too thin in this snapshot (warning).")
+    mm = [r[4] for r in curves.get(MINIMAX_KEY, []) if r[4] is not None]
+    mm2 = cp_value(curves, MINIMAX_KEY, 2)
+    if mm and mm2 and h2:
+        findings.append(
+            f"Minimax's price is near-flat: ${min(mm):.4f}-${max(mm):.4f} across the range (x{max(mm) / min(mm):.1f}); "
+            f"at 100-200K it is x{h2 / mm2:.1f} below haiku. glm (fireworks glm-5p3-flash) is mild.")
+    else:
+        findings.append("Flat profile: minimax curve missing or too thin in this snapshot (warning).")
+    gem = [r for r in curves.get(GEMINI_KEY, []) if r[4] is not None]
+    if len(gem) >= 2 and gem[0][6] is not None and gem[-1][6] is not None:
+        findings.append(
+            f"gemini-3.8-flash's price falls ${gem[0][4]:.3f} to ${gem[-1][4]:.3f} (x{gem[0][4] / gem[-1][4]:.1f}) "
+            f"from {gem[0][0]} to {gem[-1][0]}; the cache-read share of its context rises from {gem[0][6]:.0%} to {gem[-1][6]:.0%}, "
+            f"and cache reads bill below uncached input.")
+    findings.append(
+        "Routing policy (our rule, not a model property, derived from the pricing above): under the 100K cap any "
+        "rung may take the work; ingest that is genuinely above 100K routes to the cheapest cliff-free model "
+        "(deepseek-v4p1-flash-1017, then minimax, then glm). Haiku and copilot claude are not used above 100K "
+        "at their step or progressive rates.")
+    lis = "".join(f"<li>{html.escape(t)}</li>" for t in findings)
+    return "\n".join([
+        '<section id="context-profile">',
+        '<h2>Context price: implied input $ per million tokens by context size</h2>',
+        '<p class="note">Pricing as a function of context size, from recorded requests (production telemetry), not invoices. '
+        f'{len(keys)} models shown; each has at least 3 context buckets of 100+ messages. Each point is the <strong>median</strong> implied input price of one context bucket: '
+        '(recorded cost - output tokens x catalog output price - cache-write tokens x catalog cache-write price) / (input + cache-read tokens), '
+        'with prices and tier taken from the opencode model catalog, and only for models whose catalog prices reproduce the recorded cost (gate: median error at most 1%). '
+        'Cache-write is removed because it is a premium on new cache entries, about 8% of 0-50K context (median across the four copilot-claude curves); '
+        'the owner formula without that removal is in the TSV (implied_incl_cachewrite_usd_per_mtok). '
+        f'{html.escape(cp_snapshot_text(meta))} Regenerate with <code>evals/context-profile.py</code>.</p>',
+        context_profile_svg(curves),
+        '<p class="note">Log-log. Dashed line = 100K. Small grey n = messages in the bucket: measurement confidence, not usage volume (offset per model so colliding labels stay legible). '
+        f'Buckets with fewer than {CP_BUCKET_MIN_N} messages are not drawn (n.v.). Hover a point for its exact values.</p>',
+        f'<p class="note">{html.escape(cp_footnote(excluded))}</p>',
+        (f'<p class="note">{adm_text}</p>' if admitted else ""),
+        table,
+        f'<h3>Findings</h3><ol>{lis}</ol>',
+        '<p class="note">Caveats: the curves are measured on one machine\'s recorded requests, not a population sample. The implied price is a blended input-side value (cache reads and uncached input are both in the context), using the catalog rates that reproduce the recorded cost; it is not a provider invoice.</p>',
+        '</section>\n',
+    ])
+
+
+def patch_context_profile(src):
+    """Idempotent: drops any existing context-profile section, then inserts a fresh one
+    right before #codes (outside the #charts span that build_and_write rewrites)."""
+    src = re.sub(r'<section id="context-profile">.*?</section>\n', "", src, flags=re.S)
+    i = src.index('<section id="codes">')
+    return src[:i] + context_profile_section() + src[i:]
+
+
 def build_and_write():
+    if not os.path.exists(CP_TSV):
+        raise SystemExit("context-profile: TSV missing - regenerate with evals/context-profile.py "
+                         "(the #context-profile section needs it)")
     blocks = []
     blocks.append('<section id="charts">\n<h2>Charts — who wins each decision bench</h2>\n<p class="note">Each dot is one measured model&times;effort cell, read directly from the score CSV (dots = measured cells; not measured / DNF / categorical cells have no dot). Left = cheaper per task, up = higher score. <strong>Blue</strong> = holds a seat on this bench; grey = does not; hollow ring = single valid run (*). <strong>~</strong> = one scorer family (the cell was scored by one family only). Dashed line = best trade-off frontier: no other model is both cheaper and better.</p>')
     for key, title, ymax, column, ylabel, ref, bench in BENCHES:
@@ -755,6 +1020,7 @@ def build_and_write():
     start = src.index('<section id="charts">')
     end = src.index('<section id="codes">')
     src = src[:start] + new + src[end:]
+    src = patch_context_profile(src)
     open(PATH, "w").write(src)
     print("charts rewritten")
 

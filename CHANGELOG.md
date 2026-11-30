@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- Child-context hard-cap breaker: `usage.child_context_hard_cap` (default `200000` tokens) makes the recorder abort a child session once past it (`session.abort`, called once); the soft cap `child_context_cap` (default `100000`) stays the target; a hard cap below the soft cap clamps to the soft cap (note in `usage/errors.log`). Messages from the trip on carry the `ctx_breaker` = `1` record field (the abort's own errored message is not recorded), and `dwk stats --context` gains a `break` column. The aborted dispatch returns an error (`MessageAbortedError`) or a normal answer if the trip landed on its last message; suspect either way. Recovery: checkpoint file only, no resume-for-facts; the re-dispatch must be narrower (SKILL.md §7, Empty report; README usage). Never applies to the orchestrator's own session.
+- Leaderboard gains a context-pricing chart (per-model implied $/MTok by context size, production
+  telemetry, from recorded requests, not invoices; admitted-alias and excluded models footnoted;
+  haiku's 100K price step confirmed at x5.0; routing policy stated as our rule). The usage-distribution
+  observations live in EVALS.md, not the leaderboard. `verify-charts.py` regenerates the section from the
+  TSV, pins golden medians, and fails if a usage statistic appears in the section.
+
 ## [0.9.5] - 2026-11-28
 
 ### Changed

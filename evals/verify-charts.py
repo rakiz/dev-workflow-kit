@@ -247,6 +247,9 @@ def main():
         print(f"{bench:<12} {len(exp):>7} {ok:>7}  {ff_ok:>5}/{ff_checked:<6}")
 
     print(f"{'TOTAL':<12} {total_checked:>7} {total_ok:>7}")
+    check_context_profile(html, failures)
+    for w in WARNINGS:
+        print("WARN: " + w)
     if failures:
         print("\nMISMATCHES (fail-closed):")
         for f in failures:
@@ -257,6 +260,117 @@ def main():
     print(f"OK: {total_ff_ok}/{total_ff} IR/DR2 tooltips carry the findings/FP line "
           f"of fp-findings.tsv and the official note-derived FP")
     return 0
+
+
+GOLDEN = [  # (curve key, bucket label, pinned median $ per MTok)
+    (("github-copilot", "claude-haiku-5.5"), "0-50K", 0.0100),
+    (("github-copilot", "claude-haiku-5.5"), "100-200K", 0.0500),
+    (("fireworks-ai", "accounts/fireworks/models/minimax-m3p1-flash"), "100-200K", 0.0165),
+]
+
+
+def check_context_profile(html, failures):
+    """#context-profile gate, fail-closed, tamper-proof on the published numbers:
+    the section is REGENERATED from context-profile.tsv (every table cell, every point's
+    coordinates and tooltip, every n label, the footnote, the snapshot line) and must equal
+    the published section byte for byte. Then the snapshot identity is checked, and the
+    haiku 100-200K median is recomputed from the live store (2% tolerance on the MEDIAN only;
+    the store's drift is REPORTED, never a failure). Returns the number of drawn curves."""
+    import importlib.util
+    if not os.path.exists(gc.CP_TSV):
+        failures.append("context-profile: TSV missing - regenerate with evals/context-profile.py")
+        return 0
+    start = html.find('<section id="context-profile">')
+    if start < 0:
+        failures.append("context-profile: section missing from LEADERBOARD.html")
+        return 0
+    end = html.find('<section id="codes">', start)
+    published = html[start:end]
+    curves, conc, excluded, meta = gc.load_context_profile()
+    if not meta.get("generated"):
+        failures.append("context-profile: snapshot identity missing from the TSV header")
+    # footnote completeness: every excluded model falls in exactly one footnote group
+    grouped = sum(gc.cp_groups(excluded).values())
+    if grouped != len(excluded):
+        failures.append(f"context-profile: footnote groups cover {grouped} of {len(excluded)} excluded "
+                        f"models (an exclusion reason has no footnote group)")
+    expected = gc.context_profile_section(curves, conc, excluded, meta)
+    same = published == expected
+    if not same:
+        pl, el = published.splitlines(), expected.splitlines()
+        first = next((i for i, (x, y) in enumerate(zip(pl, el)) if x != y), min(len(pl), len(el)))
+        failures.append(f"context-profile: published section != section regenerated from the TSV "
+                        f"(first difference at line {first + 1}); regenerate with gen-charts.py")
+    # the usage distribution is an EVALS.md observation, never a leaderboard statement
+    for banned in ("Cost concentration", "of haiku sessions", "peak 400K", "sessions peak"):
+        if banned in published:
+            failures.append(f"context-profile: usage statistic {banned!r} found in the leaderboard section "
+                            f"(usage observations belong in EVALS.md)")
+    n_cells = published.count("<td>")
+    n_pts = len(re.findall(r'<circle class="pt"', published))
+    n_lines = len(re.findall(r'<polyline class="cp-curve"', published))
+    n_curves = len(gc.cp_series(curves))
+    admitted = gc.cp_admitted(curves)
+    print(f"context-profile: {len(admitted)} admitted-alias model(s): "
+          + (", ".join(lab for lab, _n in admitted) or "none"))
+    if n_lines != n_curves:
+        failures.append(f"context-profile: {n_lines} curves drawn != {n_curves} in the TSV")
+    print(f"context-profile: {n_cells} table cells, {n_pts} points, {n_lines} curves, footnote and snapshot "
+          f"checked against the TSV regeneration ({'MATCH' if same else 'MISMATCH'})")
+
+    # GOLDEN, TSV half: 1% band, always applied (no store needed)
+    for key, label, want in GOLDEN:
+        idx = gc.CP_BUCKETS.index(label)
+        rows_t = curves.get(key)
+        if not rows_t or len(rows_t) <= idx or rows_t[idx][4] is None:
+            failures.append(f"context-profile: golden {key[1]} {label} missing from the TSV")
+        elif abs(rows_t[idx][4] - want) > 0.01 * want:
+            failures.append(f"context-profile: GOLDEN {key[1]} {label} TSV {rows_t[idx][4]:.4f} != {want:.4f} (1% band)")
+        else:
+            print(f"context-profile: golden {key[1]} {label} = {want:.4f} in the TSV (within 1%)")
+    spec = importlib.util.spec_from_file_location(
+        "context_profile", os.path.join(os.path.dirname(os.path.abspath(__file__)), "context-profile.py"))
+    cpm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cpm)
+    if not (os.path.exists(cpm.DB) and os.path.exists(cpm.CATALOG)):
+        WARNINGS.append("context-profile: session store or catalog absent: live spot check and drift skipped")
+        return n_lines
+    try:
+        fresh, _e, _c, snap, _over = cpm.compute()   # fresh[key] = (bucket table, status note)
+    except Exception as exc:  # the store is external state: degrade, never crash the gate
+        WARNINGS.append(f"context-profile: live store unreadable ({exc}): live spot check skipped")
+        return n_lines
+    drift_msgs = snap["messages_total"] - int(meta.get("messages_total", 0) or 0)
+    drift_days = (snap["max_time_created"] - int(meta.get("max_time_created", 0) or 0)) / 86_400_000
+    print(f"context-profile: store drift since snapshot {meta.get('generated', '?')}: "
+          f"{drift_msgs:+d} messages, newest message {drift_days:+.1f} days (reported, not a failure)")
+    # GOLDEN, live half: the same pinned medians recomputed from the store (1% band)
+    for key, label, want in GOLDEN:
+        idx = gc.CP_BUCKETS.index(label)
+        if key in fresh and len(fresh[key][0]) > idx and fresh[key][0][idx][1] is not None:
+            got_l = fresh[key][0][idx][1]
+            if abs(got_l - want) > 0.01 * want:
+                failures.append(f"context-profile: GOLDEN {key[1]} {label} live {got_l:.5f} != {want:.4f} (1% band)")
+            else:
+                print(f"context-profile: golden {key[1]} {label} = {want:.4f} (live {got_l:.5f}, within 1%)")
+        else:
+            failures.append(f"context-profile: golden {key[1]} {label} not computable from the live store")
+    key = gc.HAIKU_KEY
+    row = curves.get(key)
+    if row and key in fresh and len(fresh[key][0]) > 2:
+        tsv_med = row[2][4]
+        live_med = fresh[key][0][2][1]
+        if tsv_med is None or live_med is None or abs(live_med - tsv_med) > 0.02 * tsv_med:
+            failures.append(f"context-profile: haiku 100-200K median recomputed {live_med} "
+                            f"!= TSV {tsv_med} (beyond 2%)")
+        else:
+            print(f"context-profile: haiku 100-200K median live {live_med:.4f} vs TSV {tsv_med:.4f} (within 2%)")
+    else:
+        failures.append("context-profile: haiku 100-200K not computable from the live store")
+    return n_lines
+
+
+WARNINGS = []
 
 
 def htmlish_equal(aria_label, title):

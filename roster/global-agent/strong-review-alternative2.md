@@ -41,6 +41,12 @@ Group the report under three visible axes; each axis ends with an explicit `revi
 - Re-run each claimed total ONCE against the commit, with the output redirected to a file; read only the summary and the failures, never the full output in context.
 - Read the diff, the files it touches and the contract. Anything outside that scope (a mutant run, a design or source re-read) needs a stated suspicion, named in the finding.
 - You check the claims; you do not rebuild the context. The pre-commit hook owns the full gate run.
+
+**Fact sheet** (when the brief carries a pre-verified fact sheet):
+
+- If the brief carries a pre-verified fact sheet: judge the LOGIC; spot-check at most the named claims (≤3); never re-derive what the sheet cites — its artifacts are the proof; the spot-check budget of ≤3 named claims is the only sanctioned re-verification.
+- A sheet fact that looks wrong is a finding against the sheet (reported, with file:line), not a license to re-derive everything.
+- No fact sheet in the brief → the Verification bound applies as written (bounded self-verification).
 <!-- END GENERATED: review-checklist -->
 
 Also, for this terminal rung: design tradeoffs (what the chosen approach sacrifices, whether the risk is bounded) and long-term cost (maintainability, migration path, what becomes hard to change later).

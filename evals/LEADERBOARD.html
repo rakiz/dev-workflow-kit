@@ -1494,6 +1494,172 @@
 </svg>
 <p class="note">Stacked bar = mean tokens per delivered run: input, cache read, output, reasoning (sum over the parent session and its delegated children).</p>
 </section>
+<section id="context-profile">
+<h2>Context price: implied input $ per million tokens by context size</h2>
+<p class="note">Pricing as a function of context size, from recorded requests (production telemetry), not invoices. 11 models shown; each has at least 3 context buckets of 100+ messages. Each point is the <strong>median</strong> implied input price of one context bucket: (recorded cost - output tokens x catalog output price - cache-write tokens x catalog cache-write price) / (input + cache-read tokens), with prices and tier taken from the opencode model catalog, and only for models whose catalog prices reproduce the recorded cost (gate: median error at most 1%). Cache-write is removed because it is a premium on new cache entries, about 8% of 0-50K context (median across the four copilot-claude curves); the owner formula without that removal is in the TSV (implied_incl_cachewrite_usd_per_mtok). Snapshot: generated 2026-11-30, store at 206727 messages, newest message 2026-11-30; 11 messages above 1M context not bucketed. The store is live: verify-charts reports its drift from this snapshot. Regenerate with <code>evals/context-profile.py</code>.</p>
+<svg width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-label="Implied input price per million context tokens, one curve per model (production telemetry, log scale)" font-family="system-ui" font-size="12" style="max-width:100%;height:auto">
+<line x1="80" x2="960" y1="480.0" y2="480.0" stroke="#e5e7eb"/>
+<text x="72" y="484.0" text-anchor="end" fill="#555">$0.001</text>
+<line x1="80" x2="960" y1="330.0" y2="330.0" stroke="#e5e7eb"/>
+<text x="72" y="334.0" text-anchor="end" fill="#555">$0.01</text>
+<line x1="80" x2="960" y1="180.0" y2="180.0" stroke="#e5e7eb"/>
+<text x="72" y="184.0" text-anchor="end" fill="#555">$0.10</text>
+<line x1="80" x2="960" y1="30.0" y2="30.0" stroke="#e5e7eb"/>
+<text x="72" y="34.0" text-anchor="end" fill="#555">$1</text>
+<line x1="387.5" x2="387.5" y1="30" y2="480" stroke="#f1f5f9" stroke-dasharray=""/>
+<text x="387.5" y="498" text-anchor="middle" fill="#555">50K</text>
+<line x1="520.0" x2="520.0" y1="30" y2="480" stroke="#9ca3af" stroke-dasharray="4 3"/>
+<text x="520.0" y="498" text-anchor="middle" fill="#555">100K</text>
+<line x1="652.5" x2="652.5" y1="30" y2="480" stroke="#f1f5f9" stroke-dasharray=""/>
+<text x="652.5" y="498" text-anchor="middle" fill="#555">200K</text>
+<line x1="784.9" x2="784.9" y1="30" y2="480" stroke="#f1f5f9" stroke-dasharray=""/>
+<text x="784.9" y="498" text-anchor="middle" fill="#555">400K</text>
+<line x1="917.4" x2="917.4" y1="30" y2="480" stroke="#f1f5f9" stroke-dasharray=""/>
+<text x="917.4" y="498" text-anchor="middle" fill="#555">800K</text>
+<line x1="80" x2="960" y1="480" y2="480" stroke="#333"/>
+<line x1="80" x2="80" y1="30" y2="480" stroke="#333"/>
+<text x="520" y="528" text-anchor="middle" fill="#333">context per request (input + cache read + cache write tokens, log scale; points at each bucket's midpoint)</text>
+<text transform="translate(16 255) rotate(-90)" text-anchor="middle" fill="#333">implied input $ per million tokens (log scale)</text>
+<polyline class="cp-curve" points="234.1,93.0 453.7,106.3 586.2,111.5" fill="none" stroke="#b3261e" stroke-width="1.6"/>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/qwen3p8-2p4t-a95b · ctx 0-50K: $0.3799 implied input per MTok · n=261 messages · recorded cost $8.67 over 8.26M ctx tokens" cx="234.1" cy="93.0" r="3.5" fill="#b3261e"/>
+<text class="cp-n" x="234.1" y="106.0" text-anchor="middle" fill="#6b7280" font-size="9">n=261</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/qwen3p8-2p4t-a95b · ctx 50-100K: $0.3102 implied input per MTok · n=196 messages · recorded cost $10.31 over 14.36M ctx tokens" cx="453.7" cy="106.3" r="3.5" fill="#b3261e"/>
+<text class="cp-n" x="453.7" y="119.3" text-anchor="middle" fill="#6b7280" font-size="9">n=196</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/qwen3p8-2p4t-a95b · ctx 100-200K: $0.2862 implied input per MTok · n=127 messages · recorded cost $7.19 over 16.71M ctx tokens" cx="586.2" cy="111.5" r="3.5" fill="#b3261e"/>
+<text class="cp-n" x="586.2" y="124.5" text-anchor="middle" fill="#6b7280" font-size="9">n=127</text>
+<polyline class="cp-curve" points="234.1,101.5 453.7,113.9 586.2,116.6 718.7,116.8" fill="none" stroke="#e11d48" stroke-width="1.6"/>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/glm-5p3 · ctx 0-50K: $0.3338 implied input per MTok · n=427 messages · recorded cost $7.49 over 14.62M ctx tokens" cx="234.1" cy="101.5" r="3.5" fill="#e11d48"/>
+<text class="cp-n" x="234.1" y="123.5" text-anchor="middle" fill="#6b7280" font-size="9">n=427</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/glm-5p3 · ctx 50-100K: $0.2760 implied input per MTok · n=796 messages · recorded cost $22.06 over 60.73M ctx tokens" cx="453.7" cy="113.9" r="3.5" fill="#e11d48"/>
+<text class="cp-n" x="453.7" y="135.9" text-anchor="middle" fill="#6b7280" font-size="9">n=796</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/glm-5p3 · ctx 100-200K: $0.2645 implied input per MTok · n=809 messages · recorded cost $34.41 over 113.11M ctx tokens" cx="586.2" cy="116.6" r="3.5" fill="#e11d48"/>
+<text class="cp-n" x="586.2" y="138.6" text-anchor="middle" fill="#6b7280" font-size="9">n=809</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/glm-5p3 · ctx 200-400K: $0.2639 implied input per MTok · n=42 messages · recorded cost $2.89 over 9.22M ctx tokens" cx="718.7" cy="116.8" r="3.5" fill="#e11d48"/>
+<text class="cp-n" x="718.7" y="138.8" text-anchor="middle" fill="#6b7280" font-size="9">n=42</text>
+<polyline class="cp-curve" points="234.1,134.8 453.7,134.8 586.2,134.8 718.7,134.8" fill="none" stroke="#d97706" stroke-width="1.6"/>
+<circle class="pt" data-tip="github-copilot/claude-opus-5.5 · ctx 0-50K: $0.2002 implied input per MTok · n=205 messages · recorded cost $16.48 over 7.93M ctx tokens" cx="234.1" cy="134.8" r="3.5" fill="#d97706"/>
+<text class="cp-n" x="234.1" y="165.8" text-anchor="middle" fill="#6b7280" font-size="9">n=205</text>
+<circle class="pt" data-tip="github-copilot/claude-opus-5.5 · ctx 50-100K: $0.2001 implied input per MTok · n=405 messages · recorded cost $23.59 over 29.75M ctx tokens" cx="453.7" cy="134.8" r="3.5" fill="#d97706"/>
+<text class="cp-n" x="453.7" y="165.8" text-anchor="middle" fill="#6b7280" font-size="9">n=405</text>
+<circle class="pt" data-tip="github-copilot/claude-opus-5.5 · ctx 100-200K: $0.2001 implied input per MTok · n=399 messages · recorded cost $28.14 over 53.42M ctx tokens" cx="586.2" cy="134.8" r="3.5" fill="#d97706"/>
+<text class="cp-n" x="586.2" y="165.8" text-anchor="middle" fill="#6b7280" font-size="9">n=399</text>
+<circle class="pt" data-tip="github-copilot/claude-opus-5.5 · ctx 200-400K: $0.2000 implied input per MTok · n=75 messages · recorded cost $10.37 over 17.64M ctx tokens" cx="718.7" cy="134.8" r="3.5" fill="#d97706"/>
+<text class="cp-n" x="718.7" y="165.8" text-anchor="middle" fill="#6b7280" font-size="9">n=75</text>
+<polyline class="cp-curve" points="234.1,134.8 453.7,134.8 586.2,134.8 718.7,134.8 851.1,134.8 938.7,134.8" fill="none" stroke="#a16207" stroke-width="1.6"/>
+<circle class="pt" data-tip="github-copilot/claude-sonnet-5 · ctx 0-50K: $0.2001 implied input per MTok · n=455 messages · recorded cost $10.56 over 18.18M ctx tokens" cx="234.1" cy="134.8" r="3.5" fill="#a16207"/>
+<text class="cp-n" x="234.1" y="174.8" text-anchor="middle" fill="#6b7280" font-size="9">n=455</text>
+<circle class="pt" data-tip="github-copilot/claude-sonnet-5 · ctx 50-100K: $0.2000 implied input per MTok · n=1243 messages · recorded cost $39.91 over 93.78M ctx tokens" cx="453.7" cy="134.8" r="3.5" fill="#a16207"/>
+<text class="cp-n" x="453.7" y="174.8" text-anchor="middle" fill="#6b7280" font-size="9">n=1243</text>
+<circle class="pt" data-tip="github-copilot/claude-sonnet-5 · ctx 100-200K: $0.2000 implied input per MTok · n=1551 messages · recorded cost $86.21 over 220.25M ctx tokens" cx="586.2" cy="134.8" r="3.5" fill="#a16207"/>
+<text class="cp-n" x="586.2" y="174.8" text-anchor="middle" fill="#6b7280" font-size="9">n=1551</text>
+<circle class="pt" data-tip="github-copilot/claude-sonnet-5 · ctx 200-400K: $0.2000 implied input per MTok · n=1518 messages · recorded cost $158.35 over 454.33M ctx tokens" cx="718.7" cy="134.8" r="3.5" fill="#a16207"/>
+<text class="cp-n" x="718.7" y="174.8" text-anchor="middle" fill="#6b7280" font-size="9">n=1518</text>
+<circle class="pt" data-tip="github-copilot/claude-sonnet-5 · ctx 400-800K: $0.2000 implied input per MTok · n=808 messages · recorded cost $159.52 over 438.77M ctx tokens" cx="851.1" cy="134.8" r="3.5" fill="#a16207"/>
+<text class="cp-n" x="851.1" y="174.8" text-anchor="middle" fill="#6b7280" font-size="9">n=808</text>
+<circle class="pt" data-tip="github-copilot/claude-sonnet-5 · ctx 800K-1M: $0.2000 implied input per MTok · n=127 messages · recorded cost $56.84 over 108.95M ctx tokens" cx="938.7" cy="134.8" r="3.5" fill="#a16207"/>
+<text class="cp-n" x="938.7" y="174.8" text-anchor="middle" fill="#6b7280" font-size="9">n=127</text>
+<polyline class="cp-curve" points="234.1,146.7 453.7,169.6 586.2,180.5 718.7,189.1 851.1,192.5" fill="none" stroke="#1a7f37" stroke-width="1.6"/>
+<circle class="pt" data-tip="github-copilot/gemini-3.8-flash · ctx 0-50K: $0.1668 implied input per MTok · n=6242 messages · recorded cost $44.32 over 199.79M ctx tokens" cx="234.1" cy="146.7" r="3.5" fill="#1a7f37"/>
+<text class="cp-n" x="234.1" y="159.7" text-anchor="middle" fill="#6b7280" font-size="9">n=6242</text>
+<circle class="pt" data-tip="github-copilot/gemini-3.8-flash · ctx 50-100K: $0.1173 implied input per MTok · n=4235 messages · recorded cost $42.66 over 297.41M ctx tokens" cx="453.7" cy="169.6" r="3.5" fill="#1a7f37"/>
+<text class="cp-n" x="453.7" y="182.6" text-anchor="middle" fill="#6b7280" font-size="9">n=4235</text>
+<circle class="pt" data-tip="github-copilot/gemini-3.8-flash · ctx 100-200K: $0.0993 implied input per MTok · n=1497 messages · recorded cost $23.36 over 187.93M ctx tokens" cx="586.2" cy="180.5" r="3.5" fill="#1a7f37"/>
+<text class="cp-n" x="586.2" y="193.5" text-anchor="middle" fill="#6b7280" font-size="9">n=1497</text>
+<circle class="pt" data-tip="github-copilot/gemini-3.8-flash · ctx 200-400K: $0.0870 implied input per MTok · n=133 messages · recorded cost $9.94 over 40.60M ctx tokens" cx="718.7" cy="189.1" r="3.5" fill="#1a7f37"/>
+<text class="cp-n" x="718.7" y="202.1" text-anchor="middle" fill="#6b7280" font-size="9">n=133</text>
+<circle class="pt" data-tip="github-copilot/gemini-3.8-flash · ctx 400-800K: $0.0826 implied input per MTok · n=131 messages · recorded cost $16.32 over 62.33M ctx tokens" cx="851.1" cy="192.5" r="3.5" fill="#1a7f37"/>
+<text class="cp-n" x="851.1" y="205.5" text-anchor="middle" fill="#6b7280" font-size="9">n=131</text>
+<polyline class="cp-curve" points="234.1,179.9 453.7,179.9 586.2,180.0 718.7,180.0 851.1,180.0" fill="none" stroke="#0891b2" stroke-width="1.6"/>
+<circle class="pt" data-tip="github-copilot/claude-sonnet-5.5 · ctx 0-50K: $0.1001 implied input per MTok · n=462 messages · recorded cost $21.24 over 19.29M ctx tokens" cx="234.1" cy="179.9" r="3.5" fill="#0891b2"/>
+<text class="cp-n" x="234.1" y="201.9" text-anchor="middle" fill="#6b7280" font-size="9">n=462</text>
+<circle class="pt" data-tip="github-copilot/claude-sonnet-5.5 · ctx 50-100K: $0.1001 implied input per MTok · n=1006 messages · recorded cost $31.45 over 74.31M ctx tokens" cx="453.7" cy="179.9" r="3.5" fill="#0891b2"/>
+<text class="cp-n" x="453.7" y="201.9" text-anchor="middle" fill="#6b7280" font-size="9">n=1006</text>
+<circle class="pt" data-tip="github-copilot/claude-sonnet-5.5 · ctx 100-200K: $0.1000 implied input per MTok · n=1249 messages · recorded cost $48.51 over 177.82M ctx tokens" cx="586.2" cy="180.0" r="3.5" fill="#0891b2"/>
+<text class="cp-n" x="586.2" y="202.0" text-anchor="middle" fill="#6b7280" font-size="9">n=1249</text>
+<circle class="pt" data-tip="github-copilot/claude-sonnet-5.5 · ctx 200-400K: $0.1000 implied input per MTok · n=1138 messages · recorded cost $79.15 over 319.21M ctx tokens" cx="718.7" cy="180.0" r="3.5" fill="#0891b2"/>
+<text class="cp-n" x="718.7" y="202.0" text-anchor="middle" fill="#6b7280" font-size="9">n=1138</text>
+<circle class="pt" data-tip="github-copilot/claude-sonnet-5.5 · ctx 400-800K: $0.1000 implied input per MTok · n=208 messages · recorded cost $16.64 over 93.23M ctx tokens" cx="851.1" cy="180.0" r="3.5" fill="#0891b2"/>
+<text class="cp-n" x="851.1" y="202.0" text-anchor="middle" fill="#6b7280" font-size="9">n=208</text>
+<polyline class="cp-curve" points="234.1,330.0 453.7,330.0 586.2,225.2 718.7,225.2 851.1,225.2 938.7,225.2" fill="none" stroke="#0b57d0" stroke-width="3"/>
+<circle class="pt" data-tip="github-copilot/claude-haiku-5.5 · ctx 0-50K: $0.0100 implied input per MTok · n=2574 messages · recorded cost $5.59 over 105.93M ctx tokens" cx="234.1" cy="330.0" r="3.5" fill="#0b57d0"/>
+<text class="cp-n" x="234.1" y="361.0" text-anchor="middle" fill="#6b7280" font-size="9">n=2574</text>
+<circle class="pt" data-tip="github-copilot/claude-haiku-5.5 · ctx 50-100K: $0.0100 implied input per MTok · n=6238 messages · recorded cost $12.60 over 457.02M ctx tokens" cx="453.7" cy="330.0" r="3.5" fill="#0b57d0"/>
+<text class="cp-n" x="453.7" y="361.0" text-anchor="middle" fill="#6b7280" font-size="9">n=6238</text>
+<circle class="pt" data-tip="github-copilot/claude-haiku-5.5 · ctx 100-200K: $0.0500 implied input per MTok · n=6189 messages · recorded cost $91.68 over 877.93M ctx tokens" cx="586.2" cy="225.2" r="3.5" fill="#0b57d0"/>
+<text class="cp-n" x="586.2" y="256.2" text-anchor="middle" fill="#6b7280" font-size="9">n=6189</text>
+<circle class="pt" data-tip="github-copilot/claude-haiku-5.5 · ctx 200-400K: $0.0500 implied input per MTok · n=2848 messages · recorded cost $64.21 over 747.27M ctx tokens" cx="718.7" cy="225.2" r="3.5" fill="#0b57d0"/>
+<text class="cp-n" x="718.7" y="256.2" text-anchor="middle" fill="#6b7280" font-size="9">n=2848</text>
+<circle class="pt" data-tip="github-copilot/claude-haiku-5.5 · ctx 400-800K: $0.0500 implied input per MTok · n=584 messages · recorded cost $23.11 over 321.82M ctx tokens" cx="851.1" cy="225.2" r="3.5" fill="#0b57d0"/>
+<text class="cp-n" x="851.1" y="256.2" text-anchor="middle" fill="#6b7280" font-size="9">n=584</text>
+<circle class="pt" data-tip="github-copilot/claude-haiku-5.5 · ctx 800K-1M: $0.0500 implied input per MTok · n=132 messages · recorded cost $7.57 over 112.18M ctx tokens" cx="938.7" cy="225.2" r="3.5" fill="#0b57d0"/>
+<text class="cp-n" x="938.7" y="256.2" text-anchor="middle" fill="#6b7280" font-size="9">n=132</text>
+<polyline class="cp-curve" points="234.1,241.7 453.7,250.9 586.2,255.3 718.7,256.7 851.1,257.6" fill="none" stroke="#6d28d9" stroke-width="1.6"/>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/glm-5p3-flash · ctx 0-50K: $0.0388 implied input per MTok · n=2991 messages · recorded cost $6.42 over 106.15M ctx tokens" cx="234.1" cy="241.7" r="3.5" fill="#6d28d9"/>
+<text class="cp-n" x="234.1" y="281.7" text-anchor="middle" fill="#6b7280" font-size="9">n=2991</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/glm-5p3-flash · ctx 50-100K: $0.0337 implied input per MTok · n=5232 messages · recorded cost $18.23 over 389.73M ctx tokens" cx="453.7" cy="250.9" r="3.5" fill="#6d28d9"/>
+<text class="cp-n" x="453.7" y="290.9" text-anchor="middle" fill="#6b7280" font-size="9">n=5232</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/glm-5p3-flash · ctx 100-200K: $0.0315 implied input per MTok · n=10411 messages · recorded cost $58.91 over 1564.02M ctx tokens" cx="586.2" cy="255.3" r="3.5" fill="#6d28d9"/>
+<text class="cp-n" x="586.2" y="295.3" text-anchor="middle" fill="#6b7280" font-size="9">n=10411</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/glm-5p3-flash · ctx 200-400K: $0.0308 implied input per MTok · n=9970 messages · recorded cost $96.65 over 2763.06M ctx tokens" cx="718.7" cy="256.7" r="3.5" fill="#6d28d9"/>
+<text class="cp-n" x="718.7" y="296.7" text-anchor="middle" fill="#6b7280" font-size="9">n=9970</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/glm-5p3-flash · ctx 400-800K: $0.0304 implied input per MTok · n=2359 messages · recorded cost $40.26 over 1161.75M ctx tokens" cx="851.1" cy="257.6" r="3.5" fill="#6d28d9"/>
+<text class="cp-n" x="851.1" y="297.6" text-anchor="middle" fill="#6b7280" font-size="9">n=2359</text>
+<polyline class="cp-curve" points="234.1,260.9 453.7,268.0 586.2,270.0 718.7,271.1 851.1,271.4 938.7,271.6" fill="none" stroke="#c2185b" stroke-width="1.6"/>
+<circle class="pt" data-tip="ai-gateway-misc/fw-glm-5.3-flash · ctx 0-50K: $0.0289 implied input per MTok · n=9521 messages · recorded cost $14.68 over 350.83M ctx tokens" cx="234.1" cy="260.9" r="3.5" fill="#c2185b"/>
+<text class="cp-n" x="234.1" y="273.9" text-anchor="middle" fill="#6b7280" font-size="9">n=9521</text>
+<circle class="pt" data-tip="ai-gateway-misc/fw-glm-5.3-flash · ctx 50-100K: $0.0259 implied input per MTok · n=20603 messages · recorded cost $50.81 over 1549.22M ctx tokens" cx="453.7" cy="268.0" r="3.5" fill="#c2185b"/>
+<text class="cp-n" x="453.7" y="281.0" text-anchor="middle" fill="#6b7280" font-size="9">n=20603</text>
+<circle class="pt" data-tip="ai-gateway-misc/fw-glm-5.3-flash · ctx 100-200K: $0.0251 implied input per MTok · n=28304 messages · recorded cost $122.67 over 4028.42M ctx tokens" cx="586.2" cy="270.0" r="3.5" fill="#c2185b"/>
+<text class="cp-n" x="586.2" y="283.0" text-anchor="middle" fill="#6b7280" font-size="9">n=28304</text>
+<circle class="pt" data-tip="ai-gateway-misc/fw-glm-5.3-flash · ctx 200-400K: $0.0247 implied input per MTok · n=15972 messages · recorded cost $135.17 over 4387.26M ctx tokens" cx="718.7" cy="271.1" r="3.5" fill="#c2185b"/>
+<text class="cp-n" x="718.7" y="284.1" text-anchor="middle" fill="#6b7280" font-size="9">n=15972</text>
+<circle class="pt" data-tip="ai-gateway-misc/fw-glm-5.3-flash · ctx 400-800K: $0.0246 implied input per MTok · n=3518 messages · recorded cost $59.51 over 1763.47M ctx tokens" cx="851.1" cy="271.4" r="3.5" fill="#c2185b"/>
+<text class="cp-n" x="851.1" y="284.4" text-anchor="middle" fill="#6b7280" font-size="9">n=3518</text>
+<circle class="pt" data-tip="ai-gateway-misc/fw-glm-5.3-flash · ctx 800K-1M: $0.0245 implied input per MTok · n=124 messages · recorded cost $3.20 over 103.21M ctx tokens" cx="938.7" cy="271.6" r="3.5" fill="#c2185b"/>
+<text class="cp-n" x="938.7" y="284.6" text-anchor="middle" fill="#6b7280" font-size="9">n=124</text>
+<polyline class="cp-curve" points="234.1,272.2 453.7,297.8 586.2,332.0 718.7,347.9 851.1,354.2" fill="none" stroke="#52525b" stroke-width="1.6"/>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash-1017 · ctx 0-50K: $0.0243 implied input per MTok · n=735 messages · recorded cost $2.75 over 25.96M ctx tokens" cx="234.1" cy="272.2" r="3.5" fill="#52525b"/>
+<text class="cp-n" x="234.1" y="294.2" text-anchor="middle" fill="#6b7280" font-size="9">n=735</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash-1017 · ctx 50-100K: $0.0164 implied input per MTok · n=703 messages · recorded cost $2.88 over 49.30M ctx tokens" cx="453.7" cy="297.8" r="3.5" fill="#52525b"/>
+<text class="cp-n" x="453.7" y="319.8" text-anchor="middle" fill="#6b7280" font-size="9">n=703</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash-1017 · ctx 100-200K: $0.0097 implied input per MTok · n=474 messages · recorded cost $2.15 over 65.01M ctx tokens" cx="586.2" cy="332.0" r="3.5" fill="#52525b"/>
+<text class="cp-n" x="586.2" y="354.0" text-anchor="middle" fill="#6b7280" font-size="9">n=474</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash-1017 · ctx 200-400K: $0.0076 implied input per MTok · n=306 messages · recorded cost $1.39 over 82.08M ctx tokens" cx="718.7" cy="347.9" r="3.5" fill="#52525b"/>
+<text class="cp-n" x="718.7" y="369.9" text-anchor="middle" fill="#6b7280" font-size="9">n=306</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash-1017 · ctx 400-800K: $0.0069 implied input per MTok · n=104 messages · recorded cost $0.92 over 56.05M ctx tokens" cx="851.1" cy="354.2" r="3.5" fill="#52525b"/>
+<text class="cp-n" x="851.1" y="376.2" text-anchor="middle" fill="#6b7280" font-size="9">n=104</text>
+<polyline class="cp-curve" points="234.1,274.9 453.7,291.3 586.2,297.0 718.7,299.8 851.1,295.8 938.7,295.1" fill="none" stroke="#14b8a6" stroke-width="1.6"/>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash · ctx 0-50K: $0.0233 implied input per MTok · n=3458 messages · recorded cost $6.37 over 122.13M ctx tokens" cx="234.1" cy="274.9" r="3.5" fill="#14b8a6"/>
+<text class="cp-n" x="234.1" y="305.9" text-anchor="middle" fill="#6b7280" font-size="9">n=3458</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash · ctx 50-100K: $0.0181 implied input per MTok · n=5430 messages · recorded cost $12.49 over 401.58M ctx tokens" cx="453.7" cy="291.3" r="3.5" fill="#14b8a6"/>
+<text class="cp-n" x="453.7" y="322.3" text-anchor="middle" fill="#6b7280" font-size="9">n=5430</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash · ctx 100-200K: $0.0166 implied input per MTok · n=4267 messages · recorded cost $15.13 over 577.08M ctx tokens" cx="586.2" cy="297.0" r="3.5" fill="#14b8a6"/>
+<text class="cp-n" x="586.2" y="328.0" text-anchor="middle" fill="#6b7280" font-size="9">n=4267</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash · ctx 200-400K: $0.0159 implied input per MTok · n=1115 messages · recorded cost $8.00 over 297.82M ctx tokens" cx="718.7" cy="299.8" r="3.5" fill="#14b8a6"/>
+<text class="cp-n" x="718.7" y="330.8" text-anchor="middle" fill="#6b7280" font-size="9">n=1115</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash · ctx 400-800K: $0.0169 implied input per MTok · n=394 messages · recorded cost $6.33 over 227.32M ctx tokens" cx="851.1" cy="295.8" r="3.5" fill="#14b8a6"/>
+<text class="cp-n" x="851.1" y="326.8" text-anchor="middle" fill="#6b7280" font-size="9">n=394</text>
+<circle class="pt" data-tip="fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash · ctx 800K-1M: $0.0171 implied input per MTok · n=119 messages · recorded cost $3.51 over 106.98M ctx tokens" cx="938.7" cy="295.1" r="3.5" fill="#14b8a6"/>
+<text class="cp-n" x="938.7" y="326.1" text-anchor="middle" fill="#6b7280" font-size="9">n=119</text>
+<text x="594.2" y="115.5" fill="#b3261e">fireworks/qwen3p8-2p4t-a95b</text>
+<text x="726.7" y="128.5" fill="#e11d48">fireworks/glm-5p3</text>
+<text x="726.7" y="141.5" fill="#d97706">copilot/claude-opus-5.5</text>
+<text x="946.7" y="154.5" fill="#a16207">copilot/claude-sonnet-5</text>
+<text x="859.1" y="184.0" fill="#0891b2">copilot/claude-sonnet-5.5</text>
+<text x="859.1" y="197.0" fill="#1a7f37">copilot/gemini-3.8-flash</text>
+<text x="946.7" y="229.2" fill="#0b57d0" font-weight="700">copilot/claude-haiku-5.5</text>
+<text x="859.1" y="261.6" fill="#6d28d9">fireworks/glm-5p3-flash</text>
+<text x="946.7" y="275.6" fill="#c2185b">gateway/fw-glm-5.3-flash (alias)</text>
+<text x="946.7" y="299.1" fill="#14b8a6">fireworks/minimax-m3p1-flash</text>
+<text x="859.1" y="358.2" fill="#52525b">fireworks/deepseek-v4p1-flash-1017</text>
+</svg>
+<p class="note">Log-log. Dashed line = 100K. Small grey n = messages in the bucket: measurement confidence, not usage volume (offset per model so colliding labels stay legible). Buckets with fewer than 30 messages are not drawn (n.v.). Hover a point for its exact values.</p>
+<p class="note">Excluded (no curve, no table row; no curve without reproducible pricing): 4 with no price recorded (cost $0 on every message with tokens); 8 with no catalog entry for their provider and no coherent alias fit (coherence not established); 0 price drift (one constant multiple fits); 9 mixed price regimes (the catalog multiple changes between messages); 28 below the volume rule. Full list in context-profile.tsv.</p>
+<p class="note">Admitted via fitted alias: gateway/fw-glm-5.3-flash (fits azure/fw-glm-5.3-flash x 0.643 (99.9% of messages within 1%); catalog lacks the provider entry; multiple stable across messages). </p>
+<table class="matrix"><thead><tr><th>Provider/model</th><th>0-50K</th><th>50-100K</th><th>100-200K</th><th>200-400K</th><th>400-800K</th><th>800K-1M</th></tr></thead><tbody><tr><td>fireworks/qwen3p8-2p4t-a95b</td><td>0.3799 (n=261)</td><td>0.3102 (n=196)</td><td>0.2862 (n=127)</td><td>n.v.</td><td>n.v.</td><td>n.v.</td></tr><tr><td>fireworks/glm-5p3</td><td>0.3338 (n=427)</td><td>0.2760 (n=796)</td><td>0.2645 (n=809)</td><td>0.2639 (n=42)</td><td>n.v.</td><td>n.v.</td></tr><tr><td>copilot/claude-opus-5.5</td><td>0.2002 (n=205)</td><td>0.2001 (n=405)</td><td>0.2001 (n=399)</td><td>0.2000 (n=75)</td><td>n.v.</td><td>n.v.</td></tr><tr><td>copilot/claude-sonnet-5</td><td>0.2001 (n=455)</td><td>0.2000 (n=1243)</td><td>0.2000 (n=1551)</td><td>0.2000 (n=1518)</td><td>0.2000 (n=808)</td><td>0.2000 (n=127)</td></tr><tr><td>copilot/gemini-3.8-flash</td><td>0.1668 (n=6242)</td><td>0.1173 (n=4235)</td><td>0.0993 (n=1497)</td><td>0.0870 (n=133)</td><td>0.0826 (n=131)</td><td>n.v.</td></tr><tr><td>copilot/claude-sonnet-5.5</td><td>0.1001 (n=462)</td><td>0.1001 (n=1006)</td><td>0.1000 (n=1249)</td><td>0.1000 (n=1138)</td><td>0.1000 (n=208)</td><td>n.v.</td></tr><tr><td>copilot/claude-haiku-5.5</td><td>0.0100 (n=2574)</td><td>0.0100 (n=6238)</td><td>0.0500 (n=6189)</td><td>0.0500 (n=2848)</td><td>0.0500 (n=584)</td><td>0.0500 (n=132)</td></tr><tr><td>fireworks/glm-5p3-flash</td><td>0.0388 (n=2991)</td><td>0.0337 (n=5232)</td><td>0.0315 (n=10411)</td><td>0.0308 (n=9970)</td><td>0.0304 (n=2359)</td><td>n.v.</td></tr><tr><td>gateway/fw-glm-5.3-flash (alias)</td><td>0.0289 (n=9521)</td><td>0.0259 (n=20603)</td><td>0.0251 (n=28304)</td><td>0.0247 (n=15972)</td><td>0.0246 (n=3518)</td><td>0.0245 (n=124)</td></tr><tr><td>fireworks/deepseek-v4p1-flash-1017</td><td>0.0243 (n=735)</td><td>0.0164 (n=703)</td><td>0.0097 (n=474)</td><td>0.0076 (n=306)</td><td>0.0069 (n=104)</td><td>n.v.</td></tr><tr><td>fireworks/minimax-m3p1-flash</td><td>0.0233 (n=3458)</td><td>0.0181 (n=5430)</td><td>0.0166 (n=4267)</td><td>0.0159 (n=1115)</td><td>0.0169 (n=394)</td><td>0.0171 (n=119)</td></tr></tbody></table>
+<h3>Findings</h3><ol><li>Haiku&#x27;s price steps at 100K: $0.0100 per MTok at 50-100K, $0.0500 at 100-200K (x5.0, the catalog&#x27;s 5x tier), then flat at $0.0500 to 800K+.</li><li>Minimax&#x27;s price is near-flat: $0.0159-$0.0233 across the range (x1.5); at 100-200K it is x3.0 below haiku. glm (fireworks glm-5p3-flash) is mild.</li><li>gemini-3.8-flash&#x27;s price falls $0.167 to $0.083 (x2.0) from 0-50K to 400-800K; the cache-read share of its context rises from 86% to 99%, and cache reads bill below uncached input.</li><li>Routing policy (our rule, not a model property, derived from the pricing above): under the 100K cap any rung may take the work; ingest that is genuinely above 100K routes to the cheapest cliff-free model (deepseek-v4p1-flash-1017, then minimax, then glm). Haiku and copilot claude are not used above 100K at their step or progressive rates.</li></ol>
+<p class="note">Caveats: the curves are measured on one machine's recorded requests, not a population sample. The implied price is a blended input-side value (cache reads and uncached input are both in the context), using the catalog rates that reproduce the recorded cost; it is not a provider invoice.</p>
+</section>
 <section id="codes">
   <h2>2 — What the bench codes mean</h2>
   <p class="note">Three bench generations. Scores never compare across versions of the same task &mdash; a seat is decided on ONE bench, cited by code.</p>

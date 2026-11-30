@@ -246,9 +246,10 @@ function render() {
       g.hasCtx = true;
       g.peak = Math.max(g.peak, m.ctx_peak);
       // running values: the largest seen per session is its total
-      const s = g.sess.get(m.session) || { comp: 0, cross: 0 };
+      const s = g.sess.get(m.session) || { comp: 0, cross: 0, brk: false };
       s.comp = Math.max(s.comp, m.ctx_compacted || 0);
       s.cross = Math.max(s.cross, m.ctx_crossings || 0);
+      if (m.ctx_breaker === 1) s.brk = true;
       g.sess.set(m.session, s);
     }
     groups.set(k, g);
@@ -258,7 +259,7 @@ function render() {
   if (bad) console.log(`note: ${bad} unreadable line(s) skipped`);
   if (!pick.length) { console.log("no completed assistant messages in this window"); return; }
   console.log(`${pick.length} message(s), ${sessCount} session(s)`);
-  const ctxHead = withCtx ? ` ${"peak".padStart(9)} ${"compact".padStart(8)} ${"cross".padStart(6)}` : "";
+  const ctxHead = withCtx ? ` ${"peak".padStart(9)} ${"compact".padStart(8)} ${"cross".padStart(6)} ${"break".padStart(6)}` : "";
   console.log(`${"group".padEnd(44)} ${"msgs".padStart(5)} ${"in".padStart(9)} ${"out".padStart(8)} ${"cache".padStart(9)}  ${"cost".padEnd(24)} ${"tok/s".padStart(8)}${ctxHead}`);
   for (const [k, g] of [...groups.entries()].sort((a, b) => b[1].usd - a[1].usd)) {
     const cost = g.unknown && g.usd === 0 ? "$?" : (g.unknown ? `${g.estimated ? "est. " : ""}$${g.usd.toFixed(4)} + $?` : fmtCost({ usd: g.usd, est: g.estimated }));
@@ -267,9 +268,10 @@ function render() {
     if (withCtx) {
       const comp = [...g.sess.values()].reduce((a, s) => a + s.comp, 0);
       const cross = [...g.sess.values()].reduce((a, s) => a + s.cross, 0);
+      const brk = [...g.sess.values()].filter((s) => s.brk).length;
       ctxCols = g.hasCtx
-        ? ` ${String(g.peak).padStart(9)} ${String(comp).padStart(8)} ${String(cross).padStart(6)}`
-        : ` ${"-".padStart(9)} ${"-".padStart(8)} ${"-".padStart(6)}`;
+        ? ` ${String(g.peak).padStart(9)} ${String(comp).padStart(8)} ${String(cross).padStart(6)} ${String(brk).padStart(6)}`
+        : ` ${"-".padStart(9)} ${"-".padStart(8)} ${"-".padStart(6)} ${"-".padStart(6)}`;
     }
     console.log(`${k.slice(0, 44).padEnd(44)} ${String(g.n).padStart(5)} ${String(g.tin).padStart(9)} ${String(g.tout).padStart(8)} ${String(g.tcache).padStart(9)}  ${cost.padEnd(24)} ${tps.padStart(8)}${ctxCols}`);
   }

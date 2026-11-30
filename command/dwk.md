@@ -12,7 +12,7 @@ Accept only these forms, each token passed as its own double-quoted argument:
 - `range YYYY-MM-DD YYYY-MM-DD`
 - `--project PATH` (PATH is one double-quoted argument)
 - `--by model|agent|task` (`--by task` is the per-task view)
-- `--context` (child-context columns: peak, compactions, crossings; combines with `--by`)
+- `--context` (child-context columns: peak, compactions, crossings, breaks; combines with `--by`)
 - `--prune`
 
 If the arguments contain anything else, do NOT run the script. Tell the user the accepted forms above instead.

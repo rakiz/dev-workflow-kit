@@ -27,9 +27,16 @@
 //     ctx_peak     = max ctx seen so far in the session (running value)
 //     ctx_compacted= compactions seen so far (running value)
 //     ctx_crossings= rises above usage.child_context_cap so far (running value)
+//     ctx_breaker  = 1 from the message that tripped the breaker on: the plugin
+//                    aborted the child session at usage.child_context_hard_cap.
+//                    Absent on sessions that never tripped. Set even when the
+//                    abort call failed (the session is then marked, not stopped).
 //   The running values are monotone within a plugin process run; a restart resets
 //   the running counters (peak survives via stats' per-session max; compaction and
-//   crossing counts may undercount across a restart).
+//   crossing counts may undercount across a restart). The breaker latches per
+//   session: one abort per session per process run, never for root or unknown
+//   sessions (a session whose session.created was never seen, e.g. the
+//   orchestrator's own session after a plugin reload).
 // Compaction signal: the host's session.compacted event (preferred). Sessions
 // that never received one fall back to the drop heuristic: a call whose ctx is
 // under half of the previous call's ctx, while that previous ctx was above the cap.
@@ -79,7 +86,7 @@ const sessionsSeen = new Set();
 const sessionMeta = new Map();
 
 // ---- child context telemetry -------------------------------------------------
-const USAGE_DEFAULTS = { child_context_cap: 100000 };
+const USAGE_DEFAULTS = { child_context_cap: 100000, child_context_hard_cap: 200000 };
 const configCache = new Map(); // project root -> usage config
 function usageConfig(root) {
   if (!root) return USAGE_DEFAULTS;
@@ -88,10 +95,38 @@ function usageConfig(root) {
   try {
     const u = JSON.parse(readFileSync(join(root, "dev-workflow.json"), "utf8"))?.usage || {};
     const pick = (v, dflt) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : dflt);
-    cfg = { child_context_cap: pick(u.child_context_cap, USAGE_DEFAULTS.child_context_cap) };
+    const cap = pick(u.child_context_cap, USAGE_DEFAULTS.child_context_cap);
+    let hard = pick(u.child_context_hard_cap, USAGE_DEFAULTS.child_context_hard_cap);
+    if (hard < cap) {
+      logError("config", new Error(`usage.child_context_hard_cap ${hard} is below child_context_cap ${cap} in ${root}; using ${cap}`));
+      hard = cap;
+    }
+    cfg = { child_context_cap: cap, child_context_hard_cap: hard };
   } catch (_) { /* absent or malformed config: defaults */ }
   configCache.set(root, cfg);
   return cfg;
+}
+
+// SDK client, handed to the plugin factory (PluginInput.client). Used only for
+// the breaker's session.abort call.
+let sdkClient = null;
+// The SDK resolves (never rejects) on HTTP errors unless throwOnError is set, so
+// the call asks for it: a real failure then rejects (or throws) and is logged.
+// The flag stays on the record either way (it marks the breaker's decision); the
+// log tells whether the cut landed.
+function abortChild(sid) {
+  let p;
+  try {
+    if (!sdkClient || !sdkClient.session || typeof sdkClient.session.abort !== "function") throw new Error("no SDK client with session.abort");
+    p = sdkClient.session.abort({ path: { id: sid }, throwOnError: true });
+  } catch (err) {
+    logError("abort", err);
+    return;
+  }
+  Promise.resolve(p).then(
+    (r) => { if (r && r.error) logError("abort", new Error(`session ${sid}: ${JSON.stringify(r.error)}`)); },
+    (err) => logError("abort", err),
+  );
 }
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -103,24 +138,31 @@ function contextOf(tokens) {
   return n > 0 ? n : null;
 }
 
-// Per child session: last ctx, peak, compacted, crossings, and whether the host
-// has sent a compaction event for it (then the drop heuristic is off for it).
+// Per child session: last ctx, peak, compacted, crossings, whether the host
+// has sent a compaction event for it (then the drop heuristic is off for it),
+// and the breaker (latched: set once, at the hard-cap rising edge).
 const ctxState = new Map();
 function stateOf(sid) {
   let st = ctxState.get(sid);
-  if (!st) { st = { last: null, peak: 0, compacted: 0, crossings: 0, eventSeen: false }; ctxState.set(sid, st); }
+  if (!st) { st = { last: null, peak: 0, compacted: 0, crossings: 0, eventSeen: false, breaker: false }; ctxState.set(sid, st); }
   return st;
 }
-// Folds one call's ctx into the session state; returns the running totals.
-function observeContext(sid, ctx, cap) {
+// Folds one call's ctx into the session state. `breakable` = the session is
+// confirmed to be a child (never a root, never unknown). Returns the running
+// totals, `tripped` (true only on the call that latches the breaker) and `breaker`.
+function observeContext(sid, ctx, cfg, breakable) {
   const st = stateOf(sid);
+  let tripped = false;
   if (ctx != null) {
+    const cap = cfg.child_context_cap;
+    const hard = cfg.child_context_hard_cap;
     if (!st.eventSeen && st.last != null && st.last > cap && ctx < st.last / 2) st.compacted++;
     if (ctx > cap && (st.last ?? 0) <= cap) st.crossings++;
+    if (breakable && !st.breaker && ctx > hard && (st.last ?? 0) <= hard) { st.breaker = true; tripped = true; }
     st.peak = Math.max(st.peak, ctx);
     st.last = ctx;
   }
-  return { peak: st.peak, compacted: st.compacted, crossings: st.crossings };
+  return { peak: st.peak, compacted: st.compacted, crossings: st.crossings, tripped, breaker: st.breaker };
 }
 function onCompacted(sid) {
   if (!sid) return;
@@ -146,8 +188,11 @@ function onMessage(info) {
   let ctxFields = {};
   if (!(meta && meta.parent === null)) {
     const ctx = contextOf(t);
-    const snap = observeContext(`${info.sessionID}`, ctx, usageConfig(meta && meta.dir).child_context_cap);
+    const sid = `${info.sessionID}`;
+    const snap = observeContext(sid, ctx, usageConfig(meta && meta.dir), !!(meta && meta.parent));
+    if (snap.tripped) abortChild(sid);
     ctxFields = { ctx, ctx_peak: snap.peak, ctx_compacted: snap.compacted, ctx_crossings: snap.crossings };
+    if (snap.breaker) ctxFields.ctx_breaker = 1;
   }
   write({
     ...ctxFields,
@@ -184,17 +229,20 @@ function onSession(s) {
   });
 }
 
-export const DwkUsage = async () => ({
-  event: async ({ event }) => {
-    try {
-      const p = event && event.properties ? event.properties : {};
-      if (event.type === "message.updated") onMessage(p.info);
-      else if (event.type === "session.created" || event.type === "session.updated") onSession(p.info);
-      else if (event.type === "session.compacted") onCompacted(p.sessionID);
-    } catch (err) {
-      logError("event", err);
-    }
-  },
-});
+export const DwkUsage = async (input = {}) => {
+  if (input && input.client) sdkClient = input.client;
+  return {
+    event: async ({ event }) => {
+      try {
+        const p = event && event.properties ? event.properties : {};
+        if (event.type === "message.updated") onMessage(p.info);
+        else if (event.type === "session.created" || event.type === "session.updated") onSession(p.info);
+        else if (event.type === "session.compacted") onCompacted(p.sessionID);
+      } catch (err) {
+        logError("event", err);
+      }
+    },
+  };
+};
 
 export default DwkUsage;
