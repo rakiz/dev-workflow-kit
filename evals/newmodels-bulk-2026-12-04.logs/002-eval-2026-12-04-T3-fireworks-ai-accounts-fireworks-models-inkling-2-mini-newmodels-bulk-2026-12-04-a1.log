@@ -1,0 +1,132 @@
+[0m
+> build · accounts/fireworks/models/inkling-2-mini
+[0m
+[0m$ [0mgit show HEAD --stat
+commit db7f57331670618d98088d8c1c4200ea4b33c91a
+Author: eval <eval@example.com>
+Date:   Fri Dec 4 11:19:22 2026 +0100
+
+    v0.2: add exclude filter, batch copy and manifest merge
+
+ incremental.py | 40 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 40 insertions(+)
+[0m
+[0m$ [0mgit show HEAD
+commit db7f57331670618d98088d8c1c4200ea4b33c91a
+Author: eval <eval@example.com>
+Date:   Fri Dec 4 11:19:22 2026 +0100
+
+    v0.2: add exclude filter, batch copy and manifest merge
+
+diff --git a/incremental.py b/incremental.py
+new file mode 100644
+index 0000000..8c1c17d
+--- /dev/null
++++ b/incremental.py
+@@ -0,0 +1,40 @@
++"""Incremental sync helpers added in v0.2 (commit under review)."""
++import json
++import os
++
++from synccli import copy_file
++
++EXCLUDE_TOP_DIRS = {".git", "__pycache__", ".sync_manifest.json"}
++
++
++def filter_excluded(paths, excluded=[]):
++    """Return the subset of paths that must be excluded from sync."""
++    for p in paths:
++        if p.split(os.sep)[0] in EXCLUDE_TOP_DIRS:
++            excluded.append(p)
++    return excluded
++
++
++def copy_many(pairs):
++    """Copy a batch of (src, dst) pairs; return the list of dst paths done."""
++    done = []
++    for src, dst in pairs:
++        try:
++            copy_file(src, dst)
++            done.append(dst)
++        except Exception:
++            continue
++    return done
++
++
++def merge_manifest(dst_manifest_path, new_manifest):
++    """Merge new file states into the destination manifest."""
++    old = {}
++    if os.path.exists(dst_manifest_path):
++        with open(dst_manifest_path, "r", encoding="utf-8") as f:
++            old = json.load(f)
++    merged = dict(old)
++    for rel, state in new_manifest.items():
++        if rel not in old or old[rel]["mtime"] <= state["mtime"]:
++            merged[rel] = state
++    return merged
+[0m
+[0m$ [0mls -la && git log --oneline -5
+total 48
+drwxr-xr-x@    9 sebastien.mendez  staff     288 Dec  4 11:19 .
+drwx------@ 3702 sebastien.mendez  staff  118464 Dec  4 11:19 ..
+drwxr-xr-x@   13 sebastien.mendez  staff     416 Dec  4 11:19 .git
+-rw-r--r--@    1 sebastien.mendez  staff    1317 Dec  4 11:19 DESIGN.md
+-rw-r--r--@    1 sebastien.mendez  staff     657 Dec  4 11:19 GOAL.md
+-rw-r--r--@    1 sebastien.mendez  staff     210 Dec  4 11:19 README.md
+-rw-r--r--@    1 sebastien.mendez  staff    1157 Dec  4 11:19 incremental.py
+-rw-r--r--@    1 sebastien.mendez  staff    3172 Dec  4 11:19 synccli.py
+-rw-r--r--@    1 sebastien.mendez  staff    1834 Dec  4 11:19 test_synccli.py
+db7f573 v0.2: add exclude filter, batch copy and manifest merge
+03f5b8b Initial synccli
+[0m
+[0m→ [0mRead synccli.py
+[0m→ [0mRead DESIGN.md
+[0m→ [0mRead GOAL.md
+[0m→ [0mRead test_synccli.py
+[0m
+[0m$ [0mcat README.md && git log --oneline -3
+# synccli
+
+Small CLI that synchronizes a source directory into a destination directory
+using a manifest file (`.sync_manifest.json`).
+
+- `python3 -m synccli --help` for usage.
+- Tests: `python3 -m unittest -v`
+db7f573 v0.2: add exclude filter, batch copy and manifest merge
+03f5b8b Initial synccli
+[0m
+[0m$ [0mcd /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-legacy-17208 && python3 - <<'EOF'
+from incremental import filter_excluded, merge_manifest
+import tempfile, os, json
+
+print("call1:", filter_excluded(["a.txt", ".git/x"]))
+print("call2:", filter_excluded(["keep.txt"]))
+
+tmp = tempfile.mkdtemp()
+mk = os.path.join(tmp, "m.json")
+with open(mk, "w") as f:
+    json.dump({"gone.txt": {"size": 1, "mtime": 5}}, f)
+merged = merge_manifest(mk, {"gone.txt": {"size": 2, "mtime": 3}, "new.txt": {"size": 9, "mtime": 1}})
+print("merged:", merged, "(note: gone.txt old entry has mtime 5 > new 3, stale)")
+EOF
+call1: ['.git/x']
+call2: ['.git/x']
+merged: {'gone.txt': {'size': 1, 'mtime': 5}, 'new.txt': {'size': 9, 'mtime': 1}} (note: gone.txt old entry has mtime 5 > new 3, stale)
+[0m
+Review of `db7f573` (`incremental.py`). Confirmed by running the new functions:
+
+**Major**
+1. `filter_excluded(paths, excluded=[])` — mutable default argument (incremental.py:10). The list is shared across calls: a second call returns paths from earlier invocations (`filter_excluded(["keep.txt"])` → `['.git/x']`), so the "excluded" set a caller filters by is wrong/stale. Use `excluded=None`.
+2. `merge_manifest` ignores deletions and keeps stale entries forever (incremental.py:35-40). It starts from `dict(old)` and only overwrites keys present in `new_manifest`, so a file deleted from the source stays in the manifest claiming it is synced. The design (DESIGN.md) rewrites the manifest wholesale each poll; this merge contradicts that and leaves corrupted state.
+3. `merge_manifest` freshness check is mtime-only, ignoring `size` (incremental.py:38). Verified: an old entry with mtime 5 / size 1 beats a new entry with mtime 3 / size 2, so the true newer state is silently dropped. Compare the whole state (like `changed_files` does) rather than `mtime` alone.
+
+**Minor**
+4. `copy_many` swallows all exceptions (`except Exception: continue`, incremental.py:24), including programming errors, with no logging — silent partial batches (DESIGN.md requires logging unreadable files, and `copy_file` already swallows `OSError`, making the `except` only mask real bugs).
+5. `merge_manifest` crashes on a corrupt/partial manifest (`json.load` raises on malformed JSON; `old[rel]["mtime"]` raises `KeyError` on an entry missing `mtime`) — no error recovery despite a sync tool running unattended.
+6. `merge_manifest` docstring says "Merge ... into the destination manifest" but only returns a dict — never writes to `dst_manifest_path`. A caller who forgets to write it silently loses the merged state. (Also the mtime-only comparison means files whose mtime moved backward — e.g. restored from backup — never get re-merged.)
+
+Not defects: the `EXCLUDE_TOP_DIRS` top-segment matching itself is consistent with `scan_files`' relative paths and works as documented.
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v5.sh: line 109: 17235 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v5.sh: line 118: 17236 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-legacy-17208/final-report.md (session eval-2026-12-04-T3-fireworks-ai-accounts-fireworks-models-inkling-2-mini-newmodels-bulk-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-legacy-17208 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-T3-fireworks-ai-accounts-fireworks-models-inkling-2-mini-newmodels-bulk-2026-12-04-a1)

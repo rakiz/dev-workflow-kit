@@ -1,0 +1,7 @@
+# campaign deepseek-repl-hy4-2026-12-04 date=2026-12-04 budget_usd=2.00 start_ms=1796368437665 jobs=5
+08:17:03 001 I2-RG4/fireworks-ai/accounts/fireworks/models/hy4-flash/-/a1 ok spent=0.0165 recorded=0.0165 estimated_misc=0.0000 (estimated)
+08:20:52 002 D/fireworks-ai/accounts/fireworks/models/hy4-flash/-/a1 ok spent=0.0273 recorded=0.0273 estimated_misc=0.0000 (estimated)
+08:25:51 003 D/fireworks-ai/accounts/fireworks/models/hy4-flash/high/a1 ok spent=0.0425 recorded=0.0425 estimated_misc=0.0000 (estimated)
+08:26:42 004 IR/fireworks-ai/accounts/fireworks/models/hy4-flash/-/a1 ok spent=0.0459 recorded=0.0459 estimated_misc=0.0000 (estimated)
+08:28:07 005 IR/fireworks-ai/accounts/fireworks/models/hy4-flash/high/a1 ok spent=0.0513 recorded=0.0513 estimated_misc=0.0000 (estimated)
+# done spent=0.0513 recorded=0.0513 estimated_misc=0.0000 (estimated) budget_usd=2.00

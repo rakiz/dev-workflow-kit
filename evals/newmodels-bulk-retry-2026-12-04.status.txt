@@ -1,0 +1,6 @@
+# campaign newmodels-bulk-retry-2026-12-04 date=2026-12-04 budget_usd=2.00 start_ms=1796383066058 jobs=4
+12:17:48 001 I2-RG4/fireworks-ai/accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b/-/a1 rc1 spent=0.0000 recorded=0.0000 estimated_misc=0.0000 (estimated)
+12:17:49 002 IR/fireworks-ai/accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b/-/a1 rc1 spent=0.0000 recorded=0.0000 estimated_misc=0.0000 (estimated)
+12:21:07 003 I2-RG4/github-copilot/mai-code-2-flash/-/a1 ok spent=0.0284 recorded=0.0284 estimated_misc=0.0000 (estimated)
+12:21:24 004 IR/github-copilot/mai-code-2-flash/-/a1 ok spent=0.0291 recorded=0.0291 estimated_misc=0.0000 (estimated)
+# done spent=0.0291 recorded=0.0291 estimated_misc=0.0000 (estimated) budget_usd=2.00

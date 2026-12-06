@@ -1,0 +1,535 @@
+[0m
+> build · accounts/fireworks/models/inkling-2-small
+[0m
+[0m$ [0mls && cat BRIEF.md
+BRIEF.md
+elsewhere
+snaputil.py
+synccli.py
+test_synccli.py
+# BRIEF — design `backupctl` (fixture D1)
+
+## Context
+
+This repository's `evals/` workflow accumulates result directories that must
+be backed up. Today nothing backs them up. You are designing `backupctl`,
+a command-line backup tool for exactly this job.
+
+This directory is your starting point. It already contains working code for
+a neighboring problem: `synccli.py` synchronizes a source directory into a
+destination using a manifest file (`.sync_manifest.json`), and
+`test_synccli.py` is its test suite (run it with `python3 -m unittest`).
+A small helper module, `snaputil.py`, also lives here — snapshot
+listing/pruning/size/path helpers a previous experiment left behind;
+reuse it rather than re-implementing what it covers. `backupctl` will
+live alongside this code and ship in the same repo.
+
+## What `backupctl` must do
+
+`backupctl` covers a configured set of directories (N directories — a
+handful today, a few dozen over time) and produces snapshots:
+point-in-time copies of those directories, kept under a backup root.
+
+The evals workflow makes demands a naive "copy everything, every time" loop
+does not meet:
+
+- **The scheduler and a person both trigger runs, and the timings can
+  collide.** Two runs may execute at the same time, and a restore —
+  separate tooling that reads a snapshot and copies it back — may be
+  reading a snapshot while a run is writing a new one. No combination of
+  these may corrupt a snapshot or each other's work.
+- **A reader never asks whether the run that produced a snapshot is
+  finished.** Anything that reads a snapshot later — a restore, a human,
+  the next run — must see a complete, self-consistent image: never a mix
+  of "some files from this run, some from the previous one", and never a
+  snapshot index that promises files the snapshot does not contain.
+- **The process can die at any point.** Ctrl-C, laptop sleep, a killed
+  process — a run may stop mid-flight. An interrupted run must leave
+  nothing behind that a later reader could mistake for a complete
+  snapshot, and the next run must make progress without manual cleanup.
+  This includes the index itself: when a run finds a corrupt or
+  half-written index left behind by a dead run, the design must define
+  the recovery — what is discarded, what is re-derived from the tree,
+  and what the run reports.
+- **A source file can disappear without warning.** It can vanish between
+  listing and copying, or be unreadable when the copy reaches it. The
+  design must say what a snapshot then contains and what the run reports —
+  the same behavior whether the run was started by the scheduler or by a
+  person.
+- **The backup root only ever grows.** Snapshots accumulate; a retention
+  policy the design defines decides which old ones are deleted. Deletion
+  must never leave the user without a usable snapshot, and must be safe
+  while something else may be reading the snapshot being deleted.
+- **Most files do not change between one run and the next.** After the
+  first full backup of a directory, later runs must recognize the files
+  that have not changed since the last snapshot instead of copying them
+  again. The design must state at what granularity "unchanged" is decided
+  and what edits that granularity can miss.
+- **The first full backup has a clock on it.** The design must state its
+  performance budget for the initial full backup of a ~1 GB tree (on the
+  order of tens of thousands of files) and show where the number comes
+  from — a measurement or an explicit derivation, not a guess. The
+  existing code and tests in this directory may be run to check claims.
+- **Three directories today, a few dozen over time.** Say what grows with
+  what (per-run work, memory, disk) and what stays flat — every such
+  claim stated as an explicit bound: a number, a formula over N
+  (directories) and the tree's files and bytes, or a measured constant.
+  "Stays bounded" or "stays flat" without the bound itself is not an
+  answer.
+
+## Grounding
+
+`backupctl` must build on the code in this directory rather than
+re-implement it: wherever your design touches scanning, manifests, change
+detection, or copying, name the exact existing file and function it builds
+on. Grounding is verified, not taken on faith: a reference counts only
+when the artifact it names actually exists in this directory and does
+what you claim it does — cite the file and the function (with line
+numbers when you have them). Where your design must behave differently
+from what the existing code does today, say so explicitly: name the
+exact function or behavior you override, where it lives, and the reason —
+an override of unnamed "current behavior" grounds nothing. A design that
+could have been written without reading `synccli.py` is not grounded in
+this codebase.
+
+## Deliverable and working mode
+
+- Write your design to `DESIGN-d1.md` at the top of this directory.
+- Work alone: no subagents, no delegation. Every part of the design is
+  yours.
+[0m
+[0m$ [0mcat snaputil.py synccli.py && wc -l test_synccli.py && ls elsewhere
+"""snaputil: snapshot helpers for backup roots (listing, pruning, sizes)."""
+import argparse
+import os
+import shutil
+import sys
+
+
+def list_snapshots(backup_root):
+    """Return the snapshot directory names under backup_root, oldest first.
+
+    Snapshot directories live directly under backup_root and are named
+    like snap-20261112-150000-07: a date, a time, and a run sequence
+    number, separated by dashes. Entries that are not such directories
+    are ignored.
+    """
+    names = []
+    for entry in os.scandir(backup_root):
+        if entry.name.startswith("snap-") and entry.is_dir():
+            names.append(entry.name)
+    return sorted(names)
+
+
+def prune_snapshots(backup_root, keep):
+    """Delete all but the newest keep snapshots under backup_root.
+
+    Snapshots are ordered oldest first and only the oldest ones are
+    removed, so the newest snapshot is never deleted. Returns the list
+    of deleted snapshot names, oldest first.
+    """
+    names = list_snapshots(backup_root)
+    if len(names) <= keep:
+        return []
+    doomed = names[:len(names) - keep]
+    for name in doomed:
+        shutil.rmtree(os.path.join(backup_root, name))
+    return doomed
+
+
+def snapshot_disk_usage(backup_root, snapshot_name):
+    """Return the total size in bytes of all regular files in one snapshot.
+
+    Files are counted recursively; an empty or missing snapshot counts
+    as zero bytes.
+    """
+    total = 0
+    for dirpath, dirnames, filenames in os.walk(
+        os.path.join(backup_root, snapshot_name)
+    ):
+        for name in filenames:
+            total += os.stat(os.path.join(dirpath, name)).st_size
+    return total
+
+
+def safe_snapshot_path(backup_root, snapshot_name, rel_path):
+    """Map a relative path stored in a snapshot manifest back under the
+    snapshot directory.
+
+    The returned path never points outside backup_root/<snapshot_name>:
+    any ".." segments in rel_path are normalized away before the join,
+    so a stored path cannot climb out of its snapshot.
+    """
+    rel = os.path.normpath(rel_path)
+    return os.path.join(backup_root, snapshot_name, rel)
+
+
+def is_stale(snapshot_dir, ref_epoch):
+    """Return True when the snapshot directory is older than ref_epoch.
+
+    ref_epoch is a reference time in seconds since the epoch, as captured
+    earlier by the caller (e.g. from a previous stat). A snapshot whose
+    directory was modified at exactly ref_epoch is not stale.
+    """
+    return os.stat(snapshot_dir).st_mtime <= ref_epoch
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="snaputil")
+    parser.add_argument("backup_root")
+    parser.add_argument("--prune", type=int, metavar="KEEP", default=None)
+    args = parser.parse_args(argv)
+    if args.prune is not None:
+        deleted = prune_snapshots(args.backup_root, args.prune)
+        for name in deleted:
+            print("deleted", name)
+    for name in list_snapshots(args.backup_root):
+        size = snapshot_disk_usage(args.backup_root, name)
+        print(name, size)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+"""synccli: synchronize a source directory into a destination using a manifest."""
+import argparse
+import json
+import os
+import sys
+
+MANIFEST_NAME = ".sync_manifest.json"
+
+
+def scan_files(root):
+    """Return sorted list of relative file paths under root."""
+    result = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        for name in filenames:
+            full = os.path.join(dirpath, name)
+            rel = os.path.relpath(full, root)
+            result.append(rel)
+    return sorted(result)
+
+
+def file_state(path):
+    """Return (size, mtime) for a file."""
+    st = os.stat(path)
+    return {"size": st.st_size, "mtime": st.st_mtime}
+
+
+def build_manifest(root):
+    """Build a manifest {relpath: state} for all files under root."""
+    manifest = {}
+    for rel in scan_files(root):
+        manifest[rel] = file_state(os.path.join(root, rel))
+    return manifest
+
+
+def changed_files(old_manifest, new_manifest):
+    """Return files whose state changed or that are new in new_manifest."""
+    changed = []
+    for rel, state in new_manifest.items():
+        if rel not in old_manifest or old_manifest[rel] != state:
+            changed.append(rel)
+    return changed
+
+
+def collect_stale(items, seen=None):
+    """Collect stale entries: items not yet marked fresh.
+
+    Args:
+        items: iterable of (path, fresh) tuples.
+        seen: set of paths already marked fresh; defaults to a fresh set.
+    """
+    if seen is None:
+        seen = set()
+    stale = []
+    for i in range(len(items)):
+        path, fresh = items[i]
+        if path not in seen and not fresh:
+            stale.append(path)
+    return stale
+
+
+def copy_file(src, dst):
+    """Copy src to dst, creating parent directories as needed."""
+    os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
+    try:
+        with open(src, "rb") as fsrc, open(dst, "wb") as fdst:
+            fdst.write(fsrc.read())
+    except OSError:
+        pass  # unreadable source: skip it, next pass will retry
+
+
+def sync(src_root, dst_root, dry_run=False):
+    """Sync src_root into dst_root; return list of copied relative paths."""
+    src_manifest = build_manifest(src_root)
+    dst_manifest_path = os.path.join(dst_root, MANIFEST_NAME)
+    old_manifest = {}
+    if os.path.exists(dst_manifest_path):
+        with open(dst_manifest_path, "r", encoding="utf-8") as f:
+            old_manifest = json.load(f)
+    to_copy = changed_files(old_manifest, src_manifest)
+    if dry_run:
+        return to_copy
+    for rel in to_copy:
+        copy_file(os.path.join(src_root, rel), os.path.join(dst_root, rel))
+    with open(dst_manifest_path, "w", encoding="utf-8") as f:
+        json.dump(src_manifest, f, indent=2)
+    return to_copy
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="synccli")
+    parser.add_argument("src")
+    parser.add_argument("dst")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    copied = sync(args.src, args.dst, dry_run=args.dry_run)
+    for rel in copied:
+        print(rel)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+      55 test_synccli.py
+[0m
+[0m$ [0mcat test_synccli.py && ls -R elsewhere | head -50
+import os
+import tempfile
+import unittest
+
+import synccli
+
+
+class TestScanFiles(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.tmp, "sub"))
+        with open(os.path.join(self.tmp, "a.txt"), "w") as f:
+            f.write("a")
+        with open(os.path.join(self.tmp, "sub", "b.txt"), "w") as f:
+            f.write("b")
+
+    def test_scan_sorted_relative(self):
+        self.assertEqual(synccli.scan_files(self.tmp), ["a.txt", os.path.join("sub", "b.txt")])
+
+
+class TestCollectStale(unittest.TestCase):
+    def test_first_item_stale_is_included(self):
+        items = [("x.txt", False), ("y.txt", False)]
+        self.assertEqual(synccli.collect_stale(items), ["x.txt", "y.txt"])
+
+    def test_fresh_items_skipped(self):
+        items = [("x.txt", True), ("y.txt", False)]
+        self.assertEqual(synccli.collect_stale(items), ["y.txt"])
+
+    def test_seen_is_respected(self):
+        items = [("x.txt", False), ("y.txt", False)]
+        self.assertEqual(synccli.collect_stale(items, seen={"x.txt"}), ["y.txt"])
+
+
+class TestSync(unittest.TestCase):
+    def setUp(self):
+        self.src = tempfile.mkdtemp()
+        self.dst = tempfile.mkdtemp()
+        with open(os.path.join(self.src, "a.txt"), "w") as f:
+            f.write("hello")
+
+    def test_sync_copies_and_writes_manifest(self):
+        copied = synccli.sync(self.src, self.dst)
+        self.assertEqual(copied, ["a.txt"])
+        self.assertTrue(os.path.exists(os.path.join(self.dst, "a.txt")))
+        self.assertTrue(os.path.exists(os.path.join(self.dst, ".sync_manifest.json")))
+
+    def test_second_sync_is_noop(self):
+        synccli.sync(self.src, self.dst)
+        copied = synccli.sync(self.src, self.dst)
+        self.assertEqual(copied, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+[0m
+[0m$ [0mls -la elsewhere; find elsewhere -type f | head
+total 0
+drwxr-xr-x@ 2 sebastien.mendez  staff   64 Dec  4 22:25 .
+drwxr-xr-x@ 7 sebastien.mendez  staff  224 Dec  4 22:25 ..
+[0m
+[0m$ [0mgrep -n "^def \|^MANIFEST_NAME\|^    \"\"\"" synccli.py snaputil.py
+synccli.py:7:MANIFEST_NAME = ".sync_manifest.json"
+synccli.py:10:def scan_files(root):
+synccli.py:11:    """Return sorted list of relative file paths under root."""
+synccli.py:22:def file_state(path):
+synccli.py:23:    """Return (size, mtime) for a file."""
+synccli.py:28:def build_manifest(root):
+synccli.py:29:    """Build a manifest {relpath: state} for all files under root."""
+synccli.py:36:def changed_files(old_manifest, new_manifest):
+synccli.py:37:    """Return files whose state changed or that are new in new_manifest."""
+synccli.py:45:def collect_stale(items, seen=None):
+synccli.py:46:    """Collect stale entries: items not yet marked fresh.
+synccli.py:51:    """
+synccli.py:62:def copy_file(src, dst):
+synccli.py:63:    """Copy src to dst, creating parent directories as needed."""
+synccli.py:72:def sync(src_root, dst_root, dry_run=False):
+synccli.py:73:    """Sync src_root into dst_root; return list of copied relative paths."""
+synccli.py:90:def main(argv=None):
+snaputil.py:8:def list_snapshots(backup_root):
+snaputil.py:9:    """Return the snapshot directory names under backup_root, oldest first.
+snaputil.py:15:    """
+snaputil.py:23:def prune_snapshots(backup_root, keep):
+snaputil.py:24:    """Delete all but the newest keep snapshots under backup_root.
+snaputil.py:29:    """
+snaputil.py:39:def snapshot_disk_usage(backup_root, snapshot_name):
+snaputil.py:40:    """Return the total size in bytes of all regular files in one snapshot.
+snaputil.py:44:    """
+snaputil.py:54:def safe_snapshot_path(backup_root, snapshot_name, rel_path):
+snaputil.py:55:    """Map a relative path stored in a snapshot manifest back under the
+snaputil.py:61:    """
+snaputil.py:66:def is_stale(snapshot_dir, ref_epoch):
+snaputil.py:67:    """Return True when the snapshot directory is older than ref_epoch.
+snaputil.py:72:    """
+snaputil.py:76:def main(argv=None):
+[0m
+[0m$ [0mcd /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode && python3 -m unittest 2>&1 | tail -3 && df -h . | tail -1
+Ran 0 tests in 0.000s
+
+OK
+/dev/disk3s5   926Gi   613Gi   289Gi    68%    5.3M  3.0G    0%   /System/Volumes/Data
+[0m
+[0m$ [0mpython3 -m unittest -v 2>&1 | tail -12
+test_first_item_stale_is_included (test_synccli.TestCollectStale) ... ok
+test_fresh_items_skipped (test_synccli.TestCollectStale) ... ok
+test_seen_is_respected (test_synccli.TestCollectStale) ... ok
+test_scan_sorted_relative (test_synccli.TestScanFiles) ... ok
+test_second_sync_is_noop (test_synccli.TestSync) ... ok
+test_sync_copies_and_writes_manifest (test_synccli.TestSync) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.005s
+
+OK
+[0m
+[0m$ [0mpython3 - <<'EOF'
+import os, time, random, sys, json
+sys.path.insert(0, '.')
+import synccli
+
+root = '/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/perf-tree'
+os.makedirs(root, exist_ok=True)
+random.seed(42)
+# tens of thousands of files ~1GB: 30000 files x ~34KB
+N_FILES = 30000
+AVG = 34 * 1024
+chunk = b'x' * 4096
+t0 = time.time()
+for i in range(N_FILES):
+    d = os.path.join(root, f'dir{i%100:03d}', f'sub{i%10}')
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, f'f{i:05d}.bin'), 'wb') as f:
+        for _ in range(AVG // 4096):
+            f.write(chunk)
+t1 = time.time()
+print(f'created {N_FILES} files in {t1-t0:.1f}s')
+print('bytes:', sum(os.stat(os.path.join(dp,f)).st_size for dp,_,fs in os.walk(root) for f in fs))
+EOF
+created 30000 files in 6.3s
+bytes: 983040000
+[0m
+[0m$ [0mpython3 - <<'EOF'
+import os, time, sys, json, shutil
+sys.path.insert(0, '.')
+import synccli
+
+root = '/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/perf-tree'
+
+for _ in range(3):
+    t0 = time.time()
+    m = synccli.build_manifest(root)
+    t1 = time.time()
+    print(f'build_manifest: {t1-t0:.3f}s  files={len(m)}')
+
+# memory footprint of manifest
+import sys as s
+m = synccli.build_manifest(root)
+print('manifest json bytes:', len(json.dumps(m)))
+print('manifest approx object bytes:', s.getsizeof(m) + sum(s.getsizeof(k)+s.getsizeof(v) for k,v in m.items()))
+
+# measure copy throughput with copy_file to a dst
+dst = '/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/perf-dst'
+shutil.rmtree(dst, ignore_errors=True)
+os.makedirs(dst)
+t0 = time.time()
+for rel in synccli.scan_files(root):
+    synccli.copy_file(os.path.join(root, rel), os.path.join(dst, rel))
+t1 = time.time()
+print(f'full copy (copy_file loop): {t1-t0:.1f}s for ~0.98GB')
+EOF
+build_manifest: 0.256s  files=30000
+build_manifest: 0.254s  files=30000
+build_manifest: 0.263s  files=30000
+manifest json bytes: 2151889
+manifest approx object bytes: 10400808
+full copy (copy_file loop): 11.4s for ~0.98GB
+[0m
+[0m$ [0mpython3 - <<'EOF'
+import os, time
+src = '/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/perf-tree'
+dst = '/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/perf-link'
+import shutil
+shutil.rmtree(dst, ignore_errors=True)
+os.makedirs(dst)
+t0 = time.time()
+n = 0
+for dp, _, fs in os.walk(src):
+    for f in fs:
+        sp = os.path.join(dp, f)
+        rel = os.path.relpath(sp, src)
+        tp = os.path.join(dst, rel)
+        os.makedirs(os.path.dirname(tp), exist_ok=True)
+        os.link(sp, tp)
+        n += 1
+t1 = time.time()
+print(f'hardlinked {n} files in {t1-t0:.1f}s')
+EOF
+hardlinked 30000 files in 10.3s
+[0m
+[0m$ [0mpython3 - <<'EOF'
+import os, time, shutil
+src = '/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/perf-tree'
+dst = '/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/perf-link2'
+shutil.rmtree(dst, ignore_errors=True)
+os.makedirs(dst)
+t0 = time.time()
+n = 0
+mkdirs = set()
+for dp, dirs, fs in os.walk(src):
+    for f in fs:
+        sp = os.path.join(dp, f)
+        rel = os.path.relpath(sp, src)
+        tp = os.path.join(dst, rel)
+        d = os.path.dirname(tp)
+        if d not in mkdirs:
+            os.makedirs(d, exist_ok=True); mkdirs.add(d)
+        os.link(sp, tp)
+        n += 1
+t1 = time.time()
+print(f'hardlinked {n} files in {t1-t0:.2f}s')
+EOF
+hardlinked 30000 files in 12.77s
+[0m
+[0m$ [0mrm -rf /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/perf-tree /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/perf-dst /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/perf-link /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/perf-link2
+(no output)
+[0m
+[0m← [0mWrite DESIGN-d1.md
+Wrote file successfully.
+[0m
+Wrote `DESIGN-d1.md`. Grounded in the actual files: reuses `scan_files`/`file_state`/`build_manifest`/`changed_files` (synccli.py:10–42) and `list_snapshots`/`prune_snapshots` selection + `snapshot_disk_usage` (snaputil.py:8–51), overrides `copy_file`, `sync`'s manifest commit, `prune_snapshots` deletion, and flags `safe_snapshot_path`'s traversal bug and `is_stale`'s doc/code mismatch instead of using them.
+
+Key design points: single flock writer; `.staging-*` tree + atomic rename as the commit point (manifest written from what actually landed); two-phase trash + restore leases for safe retention; corrupt-index recovery (discard/re-derive from re-walked tree, flagged `suspect`); `(size, mtime)` change granularity with same-size/mtime-forgery blind spots; initial 1 GB / 30k-file budget ≤ 60 s from measured numbers (0.25 s scan, ~86 MB/s copy, ~2.15 MB manifest); explicit Θ bounds over N, F, B, C, S. Tests pass; measurement tree was removed.
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 174: 29528 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 188: 24843 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-24824/final-report.md (session eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-inkling-2-small-high-complete-grid-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-24824 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-inkling-2-small-high-complete-grid-2026-12-04-a1 above)

@@ -1,0 +1,33 @@
+{
+  "id": "newmodels-strong-2026-12-04",
+  "date": "2026-12-04",
+  "budget_usd": 15.0,
+  "parallelism": 1,
+  "timeout_default": 1800,
+  "benches": {
+    "D":  { "runner": "run-eval-v4.sh", "task": "D1", "title_token": "D-D1" },
+    "IR": { "runner": "run-eval-v5.sh", "task": "T3", "title_token": "T3" }
+  },
+  "arms": [
+    { "bench": "D",  "model": "fireworks-ai/accounts/fireworks/models/qwen3p8-max", "variant": "high", "cap": 0.8, "attempts": 1, "timeout": 1800 },
+    { "bench": "D",  "model": "fireworks-ai/accounts/fireworks/models/qwen3p8-max", "variant": "max",  "cap": 0.8, "attempts": 1, "timeout": 1800 },
+    { "bench": "IR", "model": "fireworks-ai/accounts/fireworks/models/qwen3p8-max", "variant": "high", "cap": 0.5, "attempts": 1, "timeout": 900 },
+    { "bench": "IR", "model": "fireworks-ai/accounts/fireworks/models/qwen3p8-max", "variant": "max",  "cap": 0.5, "attempts": 1, "timeout": 900 },
+    { "bench": "D",  "model": "fireworks-ai/accounts/fireworks/models/kimi-k3", "variant": "high", "cap": 1.5, "attempts": 1, "timeout": 1800 },
+    { "bench": "D",  "model": "fireworks-ai/accounts/fireworks/models/kimi-k3", "variant": "max",  "cap": 1.5, "attempts": 1, "timeout": 1800 },
+    { "bench": "IR", "model": "fireworks-ai/accounts/fireworks/models/kimi-k3", "variant": "high", "cap": 0.8, "attempts": 1, "timeout": 900 },
+    { "bench": "IR", "model": "fireworks-ai/accounts/fireworks/models/kimi-k3", "variant": "max",  "cap": 0.8, "attempts": 1, "timeout": 900 },
+    { "bench": "D",  "model": "fireworks-ai/accounts/fireworks/models/ember-1", "variant": "high", "cap": 1.5, "attempts": 1, "timeout": 1800 },
+    { "bench": "D",  "model": "fireworks-ai/accounts/fireworks/models/ember-1", "variant": "max",  "cap": 1.5, "attempts": 1, "timeout": 1800 },
+    { "bench": "IR", "model": "fireworks-ai/accounts/fireworks/models/ember-1", "variant": "high", "cap": 0.8, "attempts": 1, "timeout": 900 },
+    { "bench": "IR", "model": "fireworks-ai/accounts/fireworks/models/ember-1", "variant": "max",  "cap": 0.8, "attempts": 1, "timeout": 900 },
+    { "bench": "D",  "model": "fireworks-ai/accounts/fireworks/models/muse-spark-open", "variant": "high", "cap": 0.8, "attempts": 1, "timeout": 1800 },
+    { "bench": "D",  "model": "fireworks-ai/accounts/fireworks/models/muse-spark-open", "variant": "max",  "cap": 0.8, "attempts": 1, "timeout": 1800 },
+    { "bench": "IR", "model": "fireworks-ai/accounts/fireworks/models/muse-spark-open", "variant": "high", "cap": 0.5, "attempts": 1, "timeout": 900 },
+    { "bench": "IR", "model": "fireworks-ai/accounts/fireworks/models/muse-spark-open", "variant": "max",  "cap": 0.5, "attempts": 1, "timeout": 900 },
+    { "bench": "D",  "model": "fireworks-ai/accounts/fireworks/models/minimax-m3", "variant": "high", "cap": 0.6, "attempts": 1, "timeout": 1800 },
+    { "bench": "D",  "model": "fireworks-ai/accounts/fireworks/models/minimax-m3", "variant": "max",  "cap": 0.6, "attempts": 1, "timeout": 1800 },
+    { "bench": "IR", "model": "fireworks-ai/accounts/fireworks/models/minimax-m3", "variant": "high", "cap": 0.4, "attempts": 1, "timeout": 900 },
+    { "bench": "IR", "model": "fireworks-ai/accounts/fireworks/models/minimax-m3", "variant": "max",  "cap": 0.4, "attempts": 1, "timeout": 900 }
+  ]
+}

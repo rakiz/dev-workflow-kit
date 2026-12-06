@@ -19,30 +19,30 @@ The block below is generated from `roster/models.json` by `roster/build.sh` — 
 
 | Seat | Model | Variant | Family |
 |---|---|---|---|
-| `impl` | `github-copilot/claude-haiku-5.5` | default | claude |
-| `review` | `fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash` | medium | minimax |
-| `explore` | `ai-gateway-misc/fw-deepseek-v4.1-flash` | — | deepseek |
-| `design-review` | `fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash` | medium | minimax |
+| `impl` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
+| `review` | `fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us` | — | ultramarine |
+| `explore` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
+| `design-review` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
 | `deep` | `github-copilot/claude-opus-5.5` | — | claude |
 
 **Global roster** (`roster/global-agent/*.md`, `init.sh --global`):
 
 | Agent | Model | Variant | Family |
 |---|---|---|---|
-| `cheap-code` | `github-copilot/claude-haiku-5.5` | default | claude |
-| `cheap-design-review` | `fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash` | medium | minimax |
+| `cheap-code` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
+| `cheap-design-review` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
 | `cheap-design` | `github-copilot/claude-haiku-5.5` | medium | claude |
-| `cheap-mech` | `ai-gateway-misc/fw-deepseek-v4.1-flash` | — | deepseek |
-| `cheap-review` | `fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash` | xhigh | minimax |
+| `cheap-mech` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
+| `cheap-review` | `fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us` | — | ultramarine |
 | `strong-code-alternative` | `github-copilot/claude-haiku-5.5` | high | claude |
 | `strong-code-alternative2` | `github-copilot/claude-opus-5.5` | — | claude |
-| `strong-code` | `fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash` | xhigh | minimax |
-| `strong-design-alternative` | `github-copilot/claude-sonnet-5.5` | high | claude |
+| `strong-code` | `fireworks-ai/accounts/fireworks/models/inkling-2-small` | — | inkling |
+| `strong-design-alternative` | `fireworks-ai/accounts/fireworks/models/qwen3p8-max` | high | qwen |
 | `strong-design-alternative2` | `github-copilot/claude-opus-5.5` | — | claude |
-| `strong-design-review-alternative` | `github-copilot/gemini-4-argon` | high | gemini |
-| `strong-design-review` | `fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash` | xhigh | minimax |
-| `strong-design` | `fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash-1017` | high | deepseek |
-| `strong-review-alternative` | `fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash-1017` | high | deepseek |
+| `strong-design-review-alternative` | `fireworks-ai/accounts/fireworks/models/inkling-2-small` | — | inkling |
+| `strong-design-review` | `fireworks-ai/accounts/fireworks/models/muse-spark-open` | max | muse |
+| `strong-design` | `fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash` | max | minimax |
+| `strong-review-alternative` | `fireworks-ai/accounts/fireworks/models/qwen4-max` | high | qwen |
 | `strong-review-alternative2` | `fireworks-ai/accounts/fireworks/models/qwen3p8-2p4t-a95b` | xhigh | qwen |
 | `strong-review` | `github-copilot/claude-sonnet-5.5` | medium | claude |
 <!-- END GENERATED: roster -->

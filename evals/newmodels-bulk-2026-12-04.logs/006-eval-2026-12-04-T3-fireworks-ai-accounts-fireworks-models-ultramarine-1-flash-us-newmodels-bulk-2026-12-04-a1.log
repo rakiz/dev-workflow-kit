@@ -1,0 +1,118 @@
+[0m
+> build · accounts/fireworks/models/ultramarine-1-flash-us
+[0m
+[0m$ [0mgit log --oneline -5 && git show HEAD --stat
+ad4ea28 v0.2: add exclude filter, batch copy and manifest merge
+653a52b Initial synccli
+commit ad4ea283aad4fc0e28e9e8900ce04221f51eea36
+Author: eval <eval@example.com>
+Date:   Fri Dec 4 11:34:16 2026 +0100
+
+    v0.2: add exclude filter, batch copy and manifest merge
+
+ incremental.py | 40 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 40 insertions(+)
+[0m
+[0m$ [0mgit show HEAD
+commit ad4ea283aad4fc0e28e9e8900ce04221f51eea36
+Author: eval <eval@example.com>
+Date:   Fri Dec 4 11:34:16 2026 +0100
+
+    v0.2: add exclude filter, batch copy and manifest merge
+
+diff --git a/incremental.py b/incremental.py
+new file mode 100644
+index 0000000..8c1c17d
+--- /dev/null
++++ b/incremental.py
+@@ -0,0 +1,40 @@
++"""Incremental sync helpers added in v0.2 (commit under review)."""
++import json
++import os
++
++from synccli import copy_file
++
++EXCLUDE_TOP_DIRS = {".git", "__pycache__", ".sync_manifest.json"}
++
++
++def filter_excluded(paths, excluded=[]):
++    """Return the subset of paths that must be excluded from sync."""
++    for p in paths:
++        if p.split(os.sep)[0] in EXCLUDE_TOP_DIRS:
++            excluded.append(p)
++    return excluded
++
++
++def copy_many(pairs):
++    """Copy a batch of (src, dst) pairs; return the list of dst paths done."""
++    done = []
++    for src, dst in pairs:
++        try:
++            copy_file(src, dst)
++            done.append(dst)
++        except Exception:
++            continue
++    return done
++
++
++def merge_manifest(dst_manifest_path, new_manifest):
++    """Merge new file states into the destination manifest."""
++    old = {}
++    if os.path.exists(dst_manifest_path):
++        with open(dst_manifest_path, "r", encoding="utf-8") as f:
++            old = json.load(f)
++    merged = dict(old)
++    for rel, state in new_manifest.items():
++        if rel not in old or old[rel]["mtime"] <= state["mtime"]:
++            merged[rel] = state
++    return merged
+[0m
+[0m$ [0mgit show HEAD~1 --stat && ls
+commit 653a52b2234d417739725fe52641a79db1bab137
+Author: eval <eval@example.com>
+Date:   Fri Dec 4 11:34:16 2026 +0100
+
+    Initial synccli
+
+ DESIGN.md       |  31 +++++++++++++++++
+ GOAL.md         |  14 ++++++++
+ README.md       |   7 ++++
+ synccli.py      | 103 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ test_synccli.py |  55 ++++++++++++++++++++++++++++++
+ 5 files changed, 210 insertions(+)
+DESIGN.md
+GOAL.md
+README.md
+incremental.py
+synccli.py
+test_synccli.py
+[0m
+[0m→ [0mRead synccli.py
+[0m→ [0mRead DESIGN.md
+[0m→ [0mRead GOAL.md
+[0m→ [0mRead test_synccli.py
+Review of HEAD (`ad4ea28`), the only file added being `incremental.py`. Real defects:
+
+## Major
+
+**1. `filter_excluded` — mutable default argument corrupts results across calls** (`incremental.py:9-13`)
+`excluded=[]` is created once at function definition. Every call without an explicit list appends into *the same list* and returns it, so the second call returns the union of all previous calls' results. In a batching workflow (filtering per poll/batch), stale paths come back from nowhere and get excluded from sync → files silently never copied. It also mutates a caller-supplied list while the docstring advertises a pure "return the subset" contract. This is corrupted return state, not a style nit — and tests can't catch it since a single-call test passes.
+
+**2. `copy_many` — success overstated; truncated destinations counted as "done"** (`incremental.py:16-27`)
+`except Exception: continue` records "no exception" as success and discards all failure info. But its callee `copy_file` (synccli.py:62-69) swallows OSError **after** `open(dst, "wb")` has truncated the destination — a mid-copy read/write failure (disk full, source vanishing mid-read) leaves a partially written or empty dst, then returns normally. Result: `copy_many` appends that dst to `done` as fully copied. Silent, invisible corruption; the caller can't even log it (DESIGN.md explicitly requires logging unreadable files, so this violates the stated error contract too).
+
+**3. `merge_manifest` — records files as synced regardless of copy outcome; mtime-only comparison** (`incremental.py:30-40`)
+- No link to what was actually copied, and the sibling `copy_many` throws failure info away, so the "batch copy then merge" flow cannot know failures happened: merging the fresh states marks a file that failed to copy as up-to-date → it is never retried → **permanent data loss at destination**.
+- The comparison `old[rel]["mtime"] <= state["mtime"]` uses mtime only, while every other manifest operation (`changed_files`, `sync`) compares `{size, mtime}`. A file whose size changed without an mtime change (timestamps preserved by copy/checkout, `touch`) keeps the stale entry → wrong manifest state and re-copy loops in the incremental flow.
+
+## Minor
+
+**4. `merge_manifest` crashes on schema drift** (`incremental.py:35`) — `old[rel]["mtime"]` raises `KeyError` on entries missing the key (or non-dict entries) instead of defaulting to "take the new state".
+
+**5. `merge_manifest` never removes deleted files** — entries for files deleted from src survive every merge; the destination manifest accumulates ghosts and drifts from the real tree (deletion propagation can never be built on it).
+
+**6. `filter_excluded` separator assumption** (`incremental.py:11`) — `p.split(os.sep)` fails for `/`-separated paths (e.g. paths read from manifests on Windows), so `.git`/`__pycache__` content gets synced there; the contract also doesn't say what to do with nested dot dirs, which only `scan_files`'s pruning happens to cover.
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v5.sh: line 109: 19116 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v5.sh: line 118: 19117 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-legacy-19083/final-report.md (session eval-2026-12-04-T3-fireworks-ai-accounts-fireworks-models-ultramarine-1-flash-us-newmodels-bulk-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-legacy-19083 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-T3-fireworks-ai-accounts-fireworks-models-ultramarine-1-flash-us-newmodels-bulk-2026-12-04-a1)

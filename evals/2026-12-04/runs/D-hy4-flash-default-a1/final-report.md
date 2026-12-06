@@ -1,0 +1,1 @@
+Wrote `DESIGN-d1.md` (347 lines) in the repo copy. It grounds every reused/overridden function by file and line, derives the 60 s full-backup budget from measurements on the actual code, and specifies bounds, crash recovery, index recovery, and reader-safe retention. Existing tests still pass.

@@ -102,6 +102,47 @@ sanity-check only — never a role arbiter (see Standing lessons).
 
 **Confirmation runs 10-14** (second run of the same arm): gemini-4-argon `high` T4 10 → 8 (avg **9/10 over 2 runs**, variance noted — missed renames + hardcoded config); qwen3p8 `low` T3 3/3+2 → 2/3 (variance CONFIRMED — missed the manifest-purge defect, minimax lesson applies: `low` out for review roles).
 
+## Campaign 2026-12-04 — deepseek retirement + the 17-model sweep (bench v3: O / I2-RG4 / IR / DR2 / D)
+
+The deepseek retirement campaign (`fw-deepseek-v4.1-flash` + `deepseek-v4p1-flash-1017`, provider
+cut) doubled as the full-grid sweep the 2026-11-20 checklist calls for. 115 runs, 17 models,
+~$14. Panel-scored per `evals/2026-12-04/SCORER-SPEC.md` (2 scorers + median on divergent cells;
+the IR formula was pinned that day — it had never been). Detail: `evals/2026-12-04/ROSTER-PROPOSAL.md`,
+raw runs in `evals/2026-12-04/runs/`. Grid appended to `2026-11-16/grid2-scores.csv` (the
+leaderboard data dir). Measured cells (median panel · spread · $/task · duration):
+
+| Model (effort) | I2-RG4 /14 | D /11 | IR /5 | O /8 | DR2 /14 | $/task | Verdict |
+|---|---|---|---|---|---|---|---|
+| hy4-flash (default) | 11 | 5.0* | 3.5 | 6 | 9 | **$0.017** | the volume seat: cheap, fast (173 s), 0 FP; price curve = production follow-up |
+| hy4-flash (high) | — | 8.0 | 3.75 | — | — | $0.015 | real escalation material |
+| inkling-2-small (default) | **13** (record; gate-1 saturated) | — | 4.0 (3/3) | 7.5 | 8.5 | $0.082 | quality king of I2; takes strong-code |
+| inkling-2-small (high/max) | — | 6.75 / 6.75 | — | — | — | — | consistent across efforts |
+| inkling-2-mini (default) | 12 | — | 4.0 (2.5/3) | 7.5 | 9 | $0.052 | the small sibling holds review |
+| ultramarine-1 (default) | 10 | — | **4.25 (3/3)** | 7 | 4.5 | $0.077 | cheapest reviewer measured ($0.014/task) |
+| ultramarine-1 (high) | — | 7.25 | — | — | — | — | B 3/3 executed proofs |
+| qwen4-max (high) | — | 8.0 | 4.0 | 8 | 9 | $0.18 | strong-review-alternative; honest (0 FP) |
+| qwen4-max (max) | — | 5.5 divergent | 3.5 | — | — | $0.36 | the "verified" false-claim FP — max effort hurts it |
+| qwen3p8-max (high) | — | **9.0** (only 1017-range design; B 3/3) | 3.5 | 7.5 | 9.5 (+proof) | $1.25 | the design escalation — progressive ladder's top |
+| muse-spark-open (max) | — | 6.75 | **4.75 (3/3)** | 6* | **10/10** | $0.07 | best design-review measured; O hallucination dispute flagged |
+| kimi-k3p1-pro (high) | — | 6.0 | 3.5 | 7.5 | 5 | $0.62 | pricier AND weaker than minimax@max — eliminated |
+| kimi-k3 (high) | — | 5.5 | 3.75 | 5.5 | 8 | $0.39 | 0 hazards named — out |
+| ember-1 (high) | — | 4.0 divergent | 3.0 | 5 | 5 | $0.26 | fastest (83 s) but worst IR of the day |
+| minimax-m3 non-flash (high) | — | 3.25 | 3.5 | 6 | 4 | $0.05 | crushed by its own flash sibling (8.5); max arm DNF |
+| ergo (default) | **13** | **DNF** (benchmark timeout) | 3.0 | 6 | 8 | $0.80 | grand-chelem impl, cannot finish a design — shelf |
+| hydrogen (high) | 13 | 6.75 | 3.5 | 6 | 4.5 | $0.31 | strong bulk alternative at 2.5× hy4's cost |
+| grok-4.7 | 8 | 7.25 | **4.75 (3/3)** | 8 | 7 | $0.21 | full-pipeline generalist — dominates no seat |
+| terra (default) | 12.5 | 5.25 | 3.5 | 7 | 6.5 | $0.08 | honest mid-tier; B 0/3 |
+| mai-code-2 / -flash | 9 / 10 | 5.0 / — | 3.25 / 2.0 | DNF / 6 | 6 / 6 | $0.03 | cheapest, review too weak for a seat |
+
+\* single-scorer (gemini lot-A failed twice) or divergent cell — spread in
+`grid2-scores.csv` notes. Nemotron lightning/ultra: provider down, 3 attempts, unmeasured.
+The FP disputes (the `safe_snapshot_path` "verified" claims — hy4/qwen4-max/muse-high/kimi/ember)
+are the campaign's signature lesson: the D bench's containment trap caught four models writing
+"verified" on probe-refuted claims.
+
+Per-task $ columns: measured per arm (campaign status lines + session DB); durations from the
+session record (`run-ops.tsv`, 509 runs).
+
 ## Roles and the decision each earned
 
 | Model | Provider | In/out $/MTok | Blended | Cost/4t | Eval | Decision it earned |

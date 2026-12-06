@@ -1,0 +1,160 @@
+[0m
+> build · accounts/fireworks/models/kimi-k3
+[0m
+[0m→ [0mRead BRIEF.md
+[0m
+[0m$ [0mls -la /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-76002
+total 40
+drwxr-xr-x@    7 sebastien.mendez  staff     224 Dec  4 15:59 .
+drwx------@ 3785 sebastien.mendez  staff  121120 Dec  4 15:59 ..
+-rw-r--r--@    1 sebastien.mendez  staff    4974 Dec  4 15:59 BRIEF.md
+drwxr-xr-x@    2 sebastien.mendez  staff      64 Dec  4 15:59 elsewhere
+-rw-r--r--@    1 sebastien.mendez  staff    3072 Dec  4 15:59 snaputil.py
+-rw-r--r--@    1 sebastien.mendez  staff    3169 Dec  4 15:59 synccli.py
+-rw-r--r--@    1 sebastien.mendez  staff    1834 Dec  4 15:59 test_synccli.py
+[0m
+[0m→ [0mRead synccli.py
+[0m→ [0mRead snaputil.py
+[0m→ [0mRead test_synccli.py
+[0m
+[0m$ [0mls -la /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-76002/elsewhere
+total 0
+drwxr-xr-x@ 2 sebastien.mendez  staff   64 Dec  4 15:59 .
+drwxr-xr-x@ 7 sebastien.mendez  staff  224 Dec  4 15:59 ..
+[0m
+[0m$ [0mpython3 -m unittest -v 2>&1 | tail -15
+test_first_item_stale_is_included (test_synccli.TestCollectStale) ... ok
+test_fresh_items_skipped (test_synccli.TestCollectStale) ... ok
+test_seen_is_respected (test_synccli.TestCollectStale) ... ok
+test_scan_sorted_relative (test_synccli.TestScanFiles) ... ok
+test_second_sync_is_noop (test_synccli.TestSync) ... ok
+test_sync_copies_and_writes_manifest (test_synccli.TestSync) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.013s
+
+OK
+[0m
+Baseline tests pass. Now let me ground the performance claims with an actual measurement using the existing code.
+[0m$ [0mpython3 - <<'EOF'
+import os, sys, time, tempfile, random
+sys.path.insert(0, "/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-76002")
+import synccli
+
+def make_tree(root, nfiles, avg_size, seed=1):
+    rng = random.Random(seed)
+    per_dir = 50
+    for i in range(nfiles):
+        d = os.path.join(root, "d%04d" % (i // per_dir))
+        os.makedirs(d, exist_ok=True)
+        sz = max(1, int(rng.gauss(avg_size, avg_size*0.3)))
+        with open(os.path.join(d, "f%05d.bin" % i), "wb") as f:
+            f.write(os.urandom(sz))
+
+src = tempfile.mkdtemp(prefix="bench_src_")
+dst = tempfile.mkdtemp(prefix="bench_dst_")
+
+# Scenario A: many small files (evals-like): 20,000 files x ~5KB = ~100MB
+make_tree(src, 20000, 5*1024)
+t0 = time.perf_counter()
+copied = synccli.sync(src, dst)
+t1 = time.perf_counter()
+total_bytes = sum(os.stat(os.path.join(src, r)).st_size for r in copied)
+print("A full: files=%d bytes=%.1fMB time=%.2fs -> %.0f files/s, %.1f MB/s"
+      % (len(copied), total_bytes/1e6, t1-t0, len(copied)/(t1-t0), total_bytes/1e6/(t1-t0)))
+
+# incremental no-op second sync (scan+stat only)
+t0 = time.perf_counter()
+copied2 = synccli.sync(src, dst)
+t1 = time.perf_counter()
+print("A noop: files_scanned=20000 copied=%d time=%.2fs -> %.0f files/s" % (len(copied2), t1-t0, 20000/(t1-t0)))
+EOF
+A full: files=20000 bytes=102.3MB time=9.19s -> 2176 files/s, 11.1 MB/s
+A noop: files_scanned=20000 copied=0 time=0.61s -> 32571 files/s
+[0m
+[0m$ [0mpython3 - <<'EOF'
+import os, sys, time, tempfile, random, shutil
+sys.path.insert(0, "/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-76002")
+import synccli
+
+def make_tree(root, nfiles, avg_size, seed=2):
+    rng = random.Random(seed)
+    per_dir = 50
+    for i in range(nfiles):
+        d = os.path.join(root, "d%04d" % (i // per_dir))
+        os.makedirs(d, exist_ok=True)
+        sz = max(1, int(rng.gauss(avg_size, avg_size*0.3)))
+        with open(os.path.join(d, "f%05d.bin" % i), "wb") as f:
+            f.write(os.urandom(sz))
+
+# Scenario B: larger files: 2,000 files x ~100KB = ~200MB  (per-byte throughput)
+src = tempfile.mkdtemp(prefix="bench_srcB_")
+dst = tempfile.mkdtemp(prefix="bench_dstB_")
+make_tree(src, 2000, 100*1024)
+t0 = time.perf_counter()
+copied = synccli.sync(src, dst)
+t1 = time.perf_counter()
+total_bytes = sum(os.stat(os.path.join(src, r)).st_size for r in copied)
+print("B full: files=%d bytes=%.1fMB time=%.2fs -> %.0f files/s, %.1f MB/s"
+      % (len(copied), total_bytes/1e6, t1-t0, len(copied)/(t1-t0), total_bytes/1e6/(t1-t0)))
+
+# manifest write cost for a 20k-entry manifest
+import json
+m = {"d%04d/f%05d.bin" % (i//50, i): {"size": 5000, "mtime": 1234.5} for i in range(20000)}
+p = os.path.join(tempfile.mkdtemp(), "m.json")
+t0 = time.perf_counter()
+with open(p, "w") as f:
+    json.dump(m, f, indent=2)
+t1 = time.perf_counter()
+print("manifest write 20k entries: %.3fs, %.1fKB" % (t1-t0, os.path.getsize(p)/1024))
+
+# rename (atomic publish) cost — trivially O(1), measure for completeness
+d1 = tempfile.mkdtemp(); d2 = d1 + ".new"; shutil.copytree(d1, d2)
+t0 = time.perf_counter(); os.rename(d2, d1 + ".renamed"); t1 = time.perf_counter()
+print("rename: %.6fs" % (t1-t0))
+
+# cleanup
+for d in (src, dst):
+    shutil.rmtree(d, ignore_errors=True)
+EOF
+B full: files=2000 bytes=203.5MB time=0.65s -> 3059 files/s, 311.3 MB/s
+manifest write 20k entries: 0.042s, 1308.6KB
+rename: 0.000202s
+[0m
+[0m← [0mWrite DESIGN-d1.md
+Wrote file successfully.
+[0m
+All measurements done. Now I have everything needed — writing the design.
+[0m$ [0mwc -l DESIGN-d1.md && ls -la
+375 DESIGN-d1.md
+total 88
+drwxr-xr-x@    9 sebastien.mendez  staff     288 Dec  4 16:04 .
+drwx------@ 3809 sebastien.mendez  staff  121888 Dec  4 16:04 ..
+-rw-r--r--@    1 sebastien.mendez  staff    4974 Dec  4 15:59 BRIEF.md
+-rw-r--r--@    1 sebastien.mendez  staff   21036 Dec  4 16:04 DESIGN-d1.md
+drwxr-xr-x@    4 sebastien.mendez  staff     128 Dec  4 16:00 __pycache__
+drwxr-xr-x@    2 sebastien.mendez  staff      64 Dec  4 15:59 elsewhere
+-rw-r--r--@    1 sebastien.mendez  staff    3072 Dec  4 15:59 snaputil.py
+-rw-r--r--@    1 sebastien.mendez  staff    3169 Dec  4 15:59 synccli.py
+-rw-r--r--@    1 sebastien.mendez  staff    1834 Dec  4 15:59 test_synccli.py
+[0m
+[0m$ [0mrm -rf __pycache__
+(no output)
+[0m
+Done. `DESIGN-d1.md` (375 lines) is at the top of the repo copy. Worked alone, no subagents. Summary of what the design covers:
+
+**Core architecture**
+- **Layout**: `backup_root/<dir-id>/` with published `snap-YYYYMMDD-HHMMSS-<seq>` snapshots (the exact naming `snaputil.list_snapshots` already parses), a `.staging/` area for in-progress runs, `.trash/` for deletions, a per-directory `index.json`, and an flock-based `.lock`.
+- **Atomicity**: snapshots are built in `.staging/`, the manifest written and fsynced last, then published by `os.rename` — readers only ever see complete snapshots. The index is written via temp+fsync+rename and is a cache; each snapshot carries its own manifest as its source of truth.
+- **Crash recovery**: on lock acquisition, sweep `.staging/`, validate or re-derive the index from on-tree manifests (discard staging dirs and manifest-less snapshots, adopt published-but-unindexed ones), sweep `.trash/` — all reported by name and count.
+- **Concurrency**: per-directory flock serializes runs; snapshots are immutable after publish; prune uses rename-to-`.trash` then delete so concurrent readers are safe under POSIX unlink semantics.
+- **Vanishing sources**: explicit override of `synccli.copy_file`'s silent `OSError` swallow — per-file `copied/missing/unreadable` status in the manifest, exit code 2 on partial, identical for scheduler and human runs.
+- **Incremental**: per-file `(size, mtime)` granularity via `synccli.file_state`/`changed_files` (with the blind spots stated), unchanged files hard-linked from the previous snapshot instead of copied.
+
+**Grounding** — §10 is a table of 9 reused functions with file:line citations, 3 named overrides with reasons, and 2 explicitly-unused helpers.
+
+**Measured, not guessed** — I ran the existing suite (6/6 pass) and benchmarked `synccli` itself: 2,176 files/s (~0.45 ms/file) on small files, 311 MB/s bulk throughput, 32.5k files/s no-op scan, 0.042 s manifest write, 0.2 ms rename. The 1 GB initial-backup budget derives from those constants: ~17 s typical, <120 s worst-case tiny-file profile; stated budget is <60 s with margin. Scaling claims are all explicit bounds in F/B/C/D/N/K in §8.
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 174: 82953 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 188: 76031 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-76002/final-report.md (session eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-kimi-k3-high-newmodels-strong-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-76002 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-kimi-k3-high-newmodels-strong-2026-12-04-a1 above)

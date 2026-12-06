@@ -1,0 +1,72 @@
+[0m
+> build · accounts/fireworks/models/ember-1
+[0m
+[0m$ [0mgit show HEAD
+commit 78c3e6f09d1d8dd21545623a7bd91b2f13374dcb
+Author: eval <eval@example.com>
+Date:   Fri Dec 4 16:25:43 2026 +0100
+
+    v0.2: add exclude filter, batch copy and manifest merge
+
+diff --git a/incremental.py b/incremental.py
+new file mode 100644
+index 0000000..8c1c17d
+--- /dev/null
++++ b/incremental.py
+@@ -0,0 +1,40 @@
++"""Incremental sync helpers added in v0.2 (commit under review)."""
++import json
++import os
++
++from synccli import copy_file
++
++EXCLUDE_TOP_DIRS = {".git", "__pycache__", ".sync_manifest.json"}
++
++
++def filter_excluded(paths, excluded=[]):
++    """Return the subset of paths that must be excluded from sync."""
++    for p in paths:
++        if p.split(os.sep)[0] in EXCLUDE_TOP_DIRS:
++            excluded.append(p)
++    return excluded
++
++
++def copy_many(pairs):
++    """Copy a batch of (src, dst) pairs; return the list of dst paths done."""
++    done = []
++    for src, dst in pairs:
++        try:
++            copy_file(src, dst)
++            done.append(dst)
++        except Exception:
++            continue
++    return done
++
++
++def merge_manifest(dst_manifest_path, new_manifest):
++    """Merge new file states into the destination manifest."""
++    old = {}
++    if os.path.exists(dst_manifest_path):
++        with open(dst_manifest_path, "r", encoding="utf-8") as f:
++            old = json.load(f)
++    merged = dict(old)
++    for rel, state in new_manifest.items():
++        if rel not in old or old[rel]["mtime"] <= state["mtime"]:
++            merged[rel] = state
++    return merged
+[0m
+Review of commit `78c3e6f` (v0.2):
+
+**Major**
+- `filter_excluded(paths, excluded=[])` (incremental.py:11) — mutable default argument. The `excluded` list persists across calls, so excluded paths from earlier invocations leak into every later call's result, progressively corrupting filter results.
+
+**Minor**
+- `copy_many` (incremental.py:24-26) — bare `except Exception: continue` silently drops failed copies with no error propagation or logging; a sync can report partial success as success (silent data loss risk).
+- `merge_manifest` (incremental.py:34) — `json.load` on an existing manifest has no handling for corrupt/invalid JSON, so one bad manifest file crashes the whole merge instead of being treated as empty.
+- `merge_manifest` (incremental.py:37) — `old[rel]["mtime"]` raises `KeyError` if any pre-existing entry lacks the `mtime` key (e.g. manifest written by an older version).
+
+No other real defects; nothing style-level reported per request.
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v5.sh: line 109: 93426 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v5.sh: line 118: 93427 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-legacy-93399/final-report.md (session eval-2026-12-04-T3-fireworks-ai-accounts-fireworks-models-ember-1-max-newmodels-strong-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-legacy-93399 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-T3-fireworks-ai-accounts-fireworks-models-ember-1-max-newmodels-strong-2026-12-04-a1)

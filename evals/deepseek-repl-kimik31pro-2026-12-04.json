@@ -1,0 +1,17 @@
+{
+  "id": "deepseek-repl-kimik31pro-2026-12-04",
+  "date": "2026-12-04",
+  "budget_usd": 5.0,
+  "parallelism": 1,
+  "timeout_default": 1800,
+  "benches": {
+    "D":  { "runner": "run-eval-v4.sh", "task": "D1", "title_token": "D-D1" },
+    "IR": { "runner": "run-eval-v5.sh", "task": "T3", "title_token": "T3" }
+  },
+  "arms": [
+    { "bench": "D",  "model": "fireworks-ai/accounts/fireworks/models/kimi-k3p1-pro", "variant": "high", "cap": 1.2, "attempts": 1, "timeout": 1800 },
+    { "bench": "D",  "model": "fireworks-ai/accounts/fireworks/models/kimi-k3p1-pro", "variant": "max",  "cap": 1.2, "attempts": 1, "timeout": 1800 },
+    { "bench": "IR", "model": "fireworks-ai/accounts/fireworks/models/kimi-k3p1-pro", "variant": "high", "cap": 0.7, "attempts": 1, "timeout": 900 },
+    { "bench": "IR", "model": "fireworks-ai/accounts/fireworks/models/kimi-k3p1-pro", "variant": "max",  "cap": 0.7, "attempts": 1, "timeout": 900 }
+  ]
+}

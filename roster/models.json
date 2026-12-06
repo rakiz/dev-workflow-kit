@@ -1,22 +1,19 @@
 {
   "impl": {
-    "model": "github-copilot/claude-haiku-5.5",
-    "family_hint": "claude",
-    "variant": "default"
+    "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
+    "family_hint": "hy4"
   },
   "review": {
-    "model": "fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash",
-    "family_hint": "minimax",
-    "variant": "medium"
+    "model": "fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us",
+    "family_hint": "ultramarine"
   },
   "explore": {
-    "model": "ai-gateway-misc/fw-deepseek-v4.1-flash",
-    "family_hint": "deepseek"
+    "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
+    "family_hint": "hy4"
   },
   "design-review": {
-    "model": "fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash",
-    "family_hint": "minimax",
-    "variant": "medium"
+    "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
+    "family_hint": "hy4"
   },
   "deep": {
     "model": "github-copilot/claude-opus-5.5",
@@ -24,18 +21,16 @@
   },
   "global": {
     "cheap-code": {
-      "model": "github-copilot/claude-haiku-5.5",
-      "family_hint": "claude",
-      "variant": "default"
+      "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
+      "family_hint": "hy4"
     },
     "cheap-review": {
-      "model": "fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash",
-      "family_hint": "minimax",
-      "variant": "xhigh"
+      "model": "fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us",
+      "family_hint": "ultramarine"
     },
     "cheap-mech": {
-      "model": "ai-gateway-misc/fw-deepseek-v4.1-flash",
-      "family_hint": "deepseek"
+      "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
+      "family_hint": "hy4"
     },
     "cheap-design": {
       "model": "github-copilot/claude-haiku-5.5",
@@ -43,14 +38,12 @@
       "variant": "medium"
     },
     "cheap-design-review": {
-      "model": "fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash",
-      "family_hint": "minimax",
-      "variant": "medium"
+      "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
+      "family_hint": "hy4"
     },
     "strong-code": {
-      "model": "fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash",
-      "family_hint": "minimax",
-      "variant": "xhigh"
+      "model": "fireworks-ai/accounts/fireworks/models/inkling-2-small",
+      "family_hint": "inkling"
     },
     "strong-code-alternative": {
       "model": "github-copilot/claude-haiku-5.5",
@@ -67,8 +60,8 @@
       "variant": "medium"
     },
     "strong-review-alternative": {
-      "model": "fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash-1017",
-      "family_hint": "deepseek",
+      "model": "fireworks-ai/accounts/fireworks/models/qwen4-max",
+      "family_hint": "qwen",
       "variant": "high"
     },
     "strong-review-alternative2": {
@@ -77,13 +70,13 @@
       "variant": "xhigh"
     },
     "strong-design": {
-      "model": "fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash-1017",
-      "family_hint": "deepseek",
-      "variant": "high"
+      "model": "fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash",
+      "family_hint": "minimax",
+      "variant": "max"
     },
     "strong-design-alternative": {
-      "model": "github-copilot/claude-sonnet-5.5",
-      "family_hint": "claude",
+      "model": "fireworks-ai/accounts/fireworks/models/qwen3p8-max",
+      "family_hint": "qwen",
       "variant": "high"
     },
     "strong-design-alternative2": {
@@ -91,14 +84,13 @@
       "family_hint": "claude"
     },
     "strong-design-review": {
-      "model": "fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash",
-      "family_hint": "minimax",
-      "variant": "xhigh"
+      "model": "fireworks-ai/accounts/fireworks/models/muse-spark-open",
+      "family_hint": "muse",
+      "variant": "max"
     },
     "strong-design-review-alternative": {
-      "model": "github-copilot/gemini-4-argon",
-      "family_hint": "gemini",
-      "variant": "high"
+      "model": "fireworks-ai/accounts/fireworks/models/inkling-2-small",
+      "family_hint": "inkling"
     }
   },
   "prices": {
@@ -174,6 +166,105 @@
       "unit": "USD/1M tokens",
       "source": "unverified",
       "checked": "2026-11-26"
+    },
+    "fireworks-ai/accounts/fireworks/models/hy4-flash": {
+      "in": 0.07,
+      "out": 0.281,
+      "cache_read": null,
+      "cache_write": null,
+      "unit": "USD/1M tokens",
+      "source": "models.dev 2026-12-04",
+      "checked": "2026-12-04"
+    },
+    "fireworks-ai/accounts/fireworks/models/inkling-2-small": {
+      "in": 0.3,
+      "out": 1.0,
+      "cache_read": null,
+      "cache_write": null,
+      "unit": "USD/1M tokens",
+      "source": "models.dev 2026-12-04",
+      "checked": "2026-12-04"
+    },
+    "fireworks-ai/accounts/fireworks/models/muse-spark-open": {
+      "in": 1.25,
+      "out": 4.25,
+      "cache_read": null,
+      "cache_write": null,
+      "unit": "USD/1M tokens",
+      "source": "models.dev 2026-12-04",
+      "checked": "2026-12-04"
+    },
+    "fireworks-ai/accounts/fireworks/models/qwen3p8-max": {
+      "in": 2.0,
+      "out": 6.0,
+      "cache_read": null,
+      "cache_write": null,
+      "unit": "USD/1M tokens",
+      "source": "models.dev 2026-12-04",
+      "checked": "2026-12-04"
+    },
+    "fireworks-ai/accounts/fireworks/models/minimax-m3": {
+      "in": 0.3,
+      "out": 1.2,
+      "cache_read": null,
+      "cache_write": null,
+      "unit": "USD/1M tokens",
+      "source": "models.dev 2026-12-04",
+      "checked": "2026-12-04"
+    },
+    "fireworks-ai/accounts/fireworks/models/ember-1": {
+      "in": 3.0,
+      "out": 15.0,
+      "cache_read": null,
+      "cache_write": null,
+      "unit": "USD/1M tokens",
+      "source": "models.dev 2026-12-04",
+      "checked": "2026-12-04"
+    },
+    "fireworks-ai/accounts/fireworks/models/kimi-k3": {
+      "in": 3.0,
+      "out": 15.0,
+      "cache_read": null,
+      "cache_write": null,
+      "unit": "USD/1M tokens",
+      "source": "models.dev 2026-12-04",
+      "checked": "2026-12-04"
+    },
+    "fireworks-ai/accounts/fireworks/models/kimi-k3p1-pro": {
+      "in": 2.0,
+      "out": 10.0,
+      "cache_read": null,
+      "cache_write": null,
+      "unit": "USD/1M tokens",
+      "source": "models.dev 2026-12-04",
+      "checked": "2026-12-04"
+    },
+    "fireworks-ai/accounts/fireworks/models/qwen4-max": {
+      "in": 1.5,
+      "out": 4.5,
+      "cache_read": null,
+      "cache_write": null,
+      "unit": "USD/1M tokens",
+      "source": "models.dev 2026-12-04",
+      "checked": "2026-12-04"
+    },
+    "fireworks-ai/accounts/fireworks/models/inkling-2-mini": {
+      "in": 0.15,
+      "out": 0.5,
+      "cache_read": null,
+      "cache_write": null,
+      "unit": "USD/1M tokens",
+      "source": "models.dev 2026-12-04",
+      "checked": "2026-12-04"
+    },
+    "fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us": {
+      "in": 0.15,
+      "out": 0.5,
+      "cache_read": null,
+      "cache_write": null,
+      "unit": "USD/1M tokens",
+      "source": "models.dev 2026-12-04",
+      "checked": "2026-12-04"
     }
   }
 }

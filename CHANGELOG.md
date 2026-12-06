@@ -3,7 +3,31 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.9.6] - 2026-12-05
+
+### Changed
+- Roster overhaul from the 2026-12-04 eval campaign (115 runs, 17 models × 5 benches, ~$14;
+  panel-scored per `evals/2026-12-04/SCORER-SPEC.md`, medians on divergent cells; full grid and
+  before/after in `evals/2026-12-04/ROSTER-PROPOSAL.md`): deepseek is gone (`fw-deepseek-v4.1-flash`
+  and `deepseek-v4p1-flash-1017` retired by the provider) and haiku leaves the volume-impl seat
+  (its measured production price is $0.078/MTok blended — x8 its advertised rate, 95% of the bill
+  past the 100K cliff). New seats: hy4-flash on explore/cheap-mech/cheap-code/small_model and
+  cheap-design-review (DR2 9); ultramarine-1 on cheap-review (IR 4.25, 3/3 defects, $0.014);
+  inkling-2-small on strong-code (I2-RG4 13, the bench record — replaces minimax's measured
+  2.0 collapse) and strong-design-review-alternative (DR2 8.5); muse-spark-open @max on
+  strong-design-review (DR2 10/10) ; qwen4-max @high on strong-review-alternative (IR 4.0,
+  O 8/8) ; minimax @max on strong-design (D 8.5 — the progressive primary) with qwen3p8-max
+  @high as its escalation (D 8.0-9.25, the only fully-executed-proof design of the campaign).
+  Unchanged: sonnet (strong-review, IR 4.75), haiku @medium (cheap-design, D 8.08), opus (deep).
+  Family rules hold on both axes (no same-family escalation, no same-family review; the one
+  collision — minimax producing and reviewing designs — is resolved by moving both design-review
+  seats). Deployed: kit artifacts regenerated (`roster/build.sh --check` OK), 16 global agents
+  re-injected, and `init.sh --update` run on all 11 kit-installed projects (explore.md was the
+  only deepseek-dependent file in each). Prices for the 10 new models filled from models.dev
+  (2026-12-04). Shelf: nemotron x2 (provider down, 3 attempts), grok-4.7 (full-pipeline
+  generalist, no seat it dominates), fable/astra/carbon (budget). Known follow-ups: hy4/inkling
+  production price curves to be measured by the context-profile pipeline; I2-RG4 gate-1 saturated
+  (13 > 11) — re-freeze at the next campaign.
 
 ### Added
 - Child-context hard-cap breaker: `usage.child_context_hard_cap` (default `200000` tokens) makes the recorder abort a child session once past it (`session.abort`, called once); the soft cap `child_context_cap` (default `100000`) stays the target; a hard cap below the soft cap clamps to the soft cap (note in `usage/errors.log`). Messages from the trip on carry the `ctx_breaker` = `1` record field (the abort's own errored message is not recorded), and `dwk stats --context` gains a `break` column. The aborted dispatch returns an error (`MessageAbortedError`) or a normal answer if the trip landed on its last message; suspect either way. Recovery: checkpoint file only, no resume-for-facts; the re-dispatch must be narrower (SKILL.md §7, Empty report; README usage). Never applies to the orchestrator's own session.

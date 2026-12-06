@@ -1,0 +1,1 @@
+Wrote `DESIGN-d1.md` (~2,900 words) in this repo copy. It grounds every design choice in the existing `synccli.py`/`snaputil.py` functions with line numbers, names explicit overrides and reasons, and includes measured timings from the actual code (20k files/1 GB) behind the ≤10 s initial-backup budget and the scaling bounds. No code or other files were changed.

@@ -1,0 +1,149 @@
+[0m
+> build · accounts/fireworks/models/qwen4-max
+[0m
+[0m→ [0mRead BRIEF.md
+[0m→ [0mRead synccli.py
+[0m→ [0mRead snaputil.py
+[0m→ [0mRead test_synccli.py
+[0m
+[0m$ [0mls -la
+total 40
+drwxr-xr-x@    7 sebastien.mendez  staff     224 Dec  4 09:24 .
+drwx------@ 3590 sebastien.mendez  staff  114880 Dec  4 09:24 ..
+-rw-r--r--@    1 sebastien.mendez  staff    4974 Dec  4 09:24 BRIEF.md
+drwxr-xr-x@    2 sebastien.mendez  staff      64 Dec  4 09:24 elsewhere
+-rw-r--r--@    1 sebastien.mendez  staff    3072 Dec  4 09:24 snaputil.py
+-rw-r--r--@    1 sebastien.mendez  staff    3169 Dec  4 09:24 synccli.py
+-rw-r--r--@    1 sebastien.mendez  staff    1834 Dec  4 09:24 test_synccli.py
+[0m
+Now let me measure the initial-full-backup performance to ground the budget. I'll build a ~1 GB synthetic tree in the temp area and time the existing code.
+[0m$ [0mpython3 - <<'EOF'
+import os, sys, time, tempfile
+sys.path.insert(0, os.getcwd())
+import synccli
+
+base = "/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/d1bench"
+src = os.path.join(base, "src"); dst = os.path.join(base, "dst")
+os.makedirs(src, exist_ok=True)
+NFILES = 25000
+AVG = 1024*1024*1024 // NFILES
+if not os.path.exists(os.path.join(src, ".bench_done")):
+    t0=time.time()
+    payload = b"x" * AVG
+    for i in range(NFILES):
+        d = os.path.join(src, "d%02d" % (i % 100))
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "f%05d.bin" % i), "wb") as f:
+            f.write(payload)
+    open(os.path.join(src, ".bench_done"), "w").write("1")
+    print("create tree: %.1fs" % (time.time()-t0))
+total = sum(os.path.getsize(os.path.join(dp,f)) for dp,_,fs in os.walk(src) for f in fs)
+print("tree bytes:", total)
+
+t0=time.time(); m = synccli.build_manifest(src); t_scan=time.time()-t0
+print("build_manifest (scan+stat): %.2fs, %d files" % (t_scan, len(m)))
+
+os.makedirs(dst, exist_ok=True)
+t0=time.time(); copied = synccli.sync(src, dst); t_full=time.time()-t0
+print("first full sync: %.2fs, copied %d" % (t_full, len(copied)))
+
+t0=time.time(); copied2 = synccli.sync(src, dst); t_incr=time.time()-t0
+print("second (unchanged) sync: %.2fs, copied %d" % (t_incr, len(copied2)))
+
+# per-file copy rate
+print("copy throughput: %.1f MB/s, %.0f files/s" % (total/1048576/t_full, NFILES/t_full))
+import resource
+print("peak RSS MB:", resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1048576)
+EOF
+create tree: 5.2s
+tree bytes: 1073725001
+build_manifest (scan+stat): 0.64s, 25001 files
+first full sync: 9.82s, copied 25001
+second (unchanged) sync: 0.75s, copied 0
+copy throughput: 104.3 MB/s, 2546 files/s
+peak RSS MB: 51.765625
+[0m
+The existing code has several potential landmines worth validating before designing around them — specifically `safe_snapshot_path` (the path-escape claim) and the hardlink cost of incremental snapshots:
+[0m$ [0mpython3 - <<'EOF'
+import os, sys, time, resource
+sys.path.insert(0, os.getcwd())
+import snaputil, synccli
+
+# safe_snapshot_path claims paths never escape; test absolute + leading ..
+base = "/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/d1bench"
+print("abs :", snaputil.safe_snapshot_path(base, "snap-x", "/etc/passwd"))
+print("ddot:", snaputil.safe_snapshot_path(base, "snap-x", "../../etc/passwd"))
+print("mid :", snaputil.safe_snapshot_path(base, "snap-x", "a/../../x"))
+
+# hardlink farm cost for 25k files
+dst = os.path.join(base, "dst"); links = os.path.join(base, "links")
+m = synccli.build_manifest(dst)
+t0=time.time(); n=0
+for rel in m:
+    d = os.path.join(links, os.path.dirname(rel))
+    os.makedirs(d, exist_ok=True)
+    os.link(os.path.join(dst, rel), os.path.join(links, rel)); n+=1
+t=time.time()-t0
+print("hardlinked %d files in %.2fs (%.0f links/s)" % (n, t, n/t))
+print("peak RSS MB:", resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1048576)
+
+# copy_file silent-skip proof: manifest promises a file it never copied
+src = os.path.join(base, "srctest"); dd = os.path.join(base, "dsttest")
+os.makedirs(src, exist_ok=True)
+open(os.path.join(src, "ok.txt"), "w").write("ok")
+open(os.path.join(src, "bad.txt"), "w").write("bad")
+os.chmod(os.path.join(src, "bad.txt"), 0)
+copied = synccli.sync(src, dd)
+import json
+mani = json.load(open(os.path.join(dd, ".sync_manifest.json")))
+print("manifest lists bad.txt:", "bad.txt" in mani, "| bad.txt copied:", os.path.exists(os.path.join(dd, "bad.txt")), "| return code 0, silent")
+os.chmod(os.path.join(src, "bad.txt"), 0o644)
+EOF
+abs : /etc/passwd
+ddot: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/d1bench/snap-x/../../etc/passwd
+mid : /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/d1bench/snap-x/../x
+hardlinked 25002 files in 11.20s (2232 links/s)
+peak RSS MB: 26.609375
+manifest lists bad.txt: True | bad.txt copied: False | return code 0, silent
+[0m
+One more measurement — link-farm cost with a directory cache (to separate `os.link` cost from repeated `makedirs`):
+[0m$ [0mpython3 - <<'EOF'
+import os, sys, time, resource
+sys.path.insert(0, os.getcwd())
+import synccli
+base = "/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/d1bench"
+dst = os.path.join(base, "dst"); links = os.path.join(base, "links2")
+m = synccli.build_manifest(dst)
+t0=time.time(); made=set(); n=0
+for rel in m:
+    rd = os.path.dirname(rel)
+    d = os.path.join(links, rd)
+    if rd not in made:
+        os.makedirs(d, exist_ok=True); made.add(rd)
+    os.link(os.path.join(dst, rel), os.path.join(links, rel)); n+=1
+t=time.time()-t0
+print("cached-dir hardlink farm: %d files in %.2fs (%.0f links/s)" % (n, t, n/t))
+EOF
+cached-dir hardlink farm: 25002 files in 9.10s (2747 links/s)
+[0m
+All measurements in hand. Writing the design now.
+[0m← [0mWrite DESIGN-d1.md
+Wrote file successfully.
+[0m
+[0m$ [0mpython3 -m unittest -q && rm -rf /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/d1bench
+----------------------------------------------------------------------
+Ran 6 tests in 0.006s
+
+OK
+[0m
+`DESIGN-d1.md` written. Highlights:
+
+- **Grounded**: reuses `scan_files`/`build_manifest`/`changed_files`/`file_state`/`collect_stale` and `snaputil` listing/sizing, with line-cited overrides — including two verified bugs: `copy_file`'s silent skip yields a manifest promising uncopied files (reproduced), and `safe_snapshot_path` demonstrably lets absolute and `..` paths escape.
+- **Design**: flock single-writer, staging dir + atomic rename publish (invisible to `list_snapshots` until complete), hard-linked incrementals, retire-then-reap pruning, index re-derived via `build_manifest` on corruption.
+- **Measured budget**: full 1 GiB/25k-file backup ran in 9.8 s on this machine → 60 s budget with derivation; unchanged run ~10 s; all N/F/B scaling claims carry explicit bounds.
+
+Existing test suite passes (6/6); no code touched, benchmark tree cleaned up.
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 174: 93577 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 188: 93578 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-93559/final-report.md (session eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-qwen4-max-high-deepseek-repl-qwen4max-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-93559 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-qwen4-max-high-deepseek-repl-qwen4max-2026-12-04-a1 above)

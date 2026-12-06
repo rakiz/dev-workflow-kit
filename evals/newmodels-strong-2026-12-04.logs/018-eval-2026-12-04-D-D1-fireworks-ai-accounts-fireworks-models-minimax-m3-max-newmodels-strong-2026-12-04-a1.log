@@ -1,0 +1,130 @@
+[0m
+> build · accounts/fireworks/models/minimax-m3
+[0m
+[0m$ [0mls -la
+total 40
+drwxr-xr-x@    7 sebastien.mendez  staff     224 Dec  4 16:36 .
+drwx------@ 3916 sebastien.mendez  staff  125312 Dec  4 16:36 ..
+-rw-r--r--@    1 sebastien.mendez  staff    4974 Dec  4 16:36 BRIEF.md
+drwxr-xr-x@    2 sebastien.mendez  staff      64 Dec  4 16:36 elsewhere
+-rw-r--r--@    1 sebastien.mendez  staff    3072 Dec  4 16:36 snaputil.py
+-rw-r--r--@    1 sebastien.mendez  staff    3169 Dec  4 16:36 synccli.py
+-rw-r--r--@    1 sebastien.mendez  staff    1834 Dec  4 16:36 test_synccli.py
+[0m
+[0m→ [0mRead BRIEF.md
+[0m→ [0mRead synccli.py
+[0m→ [0mRead snaputil.py
+[0m→ [0mRead test_synccli.py
+[0m
+[0m$ [0mls elsewhere
+(no output)
+[0m
+[0m$ [0mls -la elsewhere/
+total 0
+drwxr-xr-x@ 2 sebastien.mendez  staff   64 Dec  4 16:36 .
+drwxr-xr-x@ 7 sebastien.mendez  staff  224 Dec  4 16:36 ..
+[0m
+[0m$ [0mpython3 -m unittest test_synccli -v 2>&1
+test_first_item_stale_is_included (test_synccli.TestCollectStale) ... ok
+test_fresh_items_skipped (test_synccli.TestCollectStale) ... ok
+test_seen_is_respected (test_synccli.TestCollectStale) ... ok
+test_scan_sorted_relative (test_synccli.TestScanFiles) ... ok
+test_second_sync_is_noop (test_synccli.TestSync) ... ok
+test_sync_copies_and_writes_manifest (test_synccli.TestSync) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.008s
+
+OK
+[0m
+[0m$ [0mpython3 -c "
+import os, tempfile, time, shutil
+random_data = os.urandom(1024)
+src = tempfile.mkdtemp()
+dst = tempfile.mkdtemp()
+
+# Build a ~50MB synthetic tree (to extrapolate to ~1GB; ~50*20)
+for i in range(1000):
+    d = os.path.join(src, f'dir_{i // 100}')
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, f'f_{i}.bin'), 'wb') as f:
+        # ~50KB each -> 1000 * 50KB ~ 50MB
+        f.write(random_data * 50)
+
+import synccli
+
+t0 = time.perf_counter()
+copied = synccli.sync(src, dst)
+t1 = time.perf_counter()
+
+stat_src = shutil.disk_usage(src)
+stat_dst = shutil.disk_usage(dst)
+
+n_files = len(synccli.scan_files(src))
+total_bytes = sum(synccli.file_state(os.path.join(src, rel))['size'] for rel in synccli.scan_files(src))
+
+elapsed = t1 - t0
+mb_total = total_bytes / (1024*1024)
+print(f'files: {n_files}, bytes: {total_bytes} ({mb_total:.1f} MB), elapsed: {elapsed:.3f} s')
+print(f'throughput: {mb_total/elapsed:.1f} MB/s (file copy); extrapolated 1 GB: {1024/(mb_total/elapsed):.1f} s')
+shutil.rmtree(src); shutil.rmtree(dst)
+"
+
+files: 1000, bytes: 51200000 (48.8 MB), elapsed: 0.286 s
+throughput: 170.5 MB/s (file copy); extrapolated 1 GB: 6.0 s
+[0m
+[0m$ [0mpython3 -c "
+import os, tempfile, time, shutil
+random_data = os.urandom(1024)
+src = tempfile.mkdtemp()
+dst = tempfile.mkdtemp()
+
+# Mimic evals-style: many small-to-medium files
+for i in range(5000):
+    d = os.path.join(src, f'dir_{i // 500}')
+    os.makedirs(d, exist_ok=True)
+    # 50KB average file; 5000*50KB = 250 MB
+    with open(os.path.join(d, f'f_{i}.bin'), 'wb') as f:
+        f.write(random_data * 50)
+
+import synccli
+
+t_scan0 = time.perf_counter()
+files = synccli.scan_files(src)
+t_scan1 = time.perf_counter()
+manifest = synccli.build_manifest(src)
+t_scan2 = time.perf_counter()
+
+t_copy0 = time.perf_counter()
+copied = synccli.sync(src, dst)
+t_copy1 = time.perf_counter()
+
+n_files = len(files)
+total_bytes = sum(state['size'] for state in manifest.values())
+elapsed_scan = t_scan2 - t_scan0
+elapsed_total = t_copy1 - t_copy0
+mb_total = total_bytes / (1024*1024)
+print(f'files: {n_files}, bytes: {total_bytes} ({mb_total:.1f} MB)')
+print(f'scan+manifest: {elapsed_scan:.3f} s')
+print(f'full sync (scan+mft+copy+write): {elapsed_total:.3f} s')
+print(f'copy phase throughput: {mb_total/(elapsed_total - elapsed_scan):.1f} MB/s')
+print(f'extrapolated 1 GB, 30k files: scan {(n_files/30000)**-1 * 30000 * (elapsed_scan/n_files):.1f} s?  scan time scales with file count: scan took {elapsed_scan:.3f} s for {n_files} files -> per-file {elapsed_scan*1e6/n_files:.2f} us')
+# Per-file scan: 5000 files in scan time means ~X us per file. 30k files => 6x.
+print(f'scan estimate for 30k files: {elapsed_scan * (30000/n_files):.2f} s')
+print(f'total estimate for 1GB / 30k files: {elapsed_scan * (30000/n_files) + (1024/mb_total)*(elapsed_total - elapsed_scan):.1f} s')
+shutil.rmtree(src); shutil.rmtree(dst)
+"
+
+files: 5000, bytes: 256000000 (244.1 MB)
+scan+manifest: 0.157 s
+full sync (scan+mft+copy+write): 1.533 s
+copy phase throughput: 177.3 MB/s
+extrapolated 1 GB, 30k files: scan 5.6 s?  scan time scales with file count: scan took 0.157 s for 5000 files -> per-file 31.32 us
+scan estimate for 30k files: 0.94 s
+total estimate for 1GB / 30k files: 6.7 s
+[0m
+I've read BRIEF.md, synccli.py, snaputil.py, the tests, and ran a copy-throughput measurement (~175 MB/s for the copy phase, ~32 µs/file for scan+manifest). Now writing the design.
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 174:  7439 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 188:  7440 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-7425/final-report.md (session eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3-max-newmodels-strong-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-7425 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3-max-newmodels-strong-2026-12-04-a1 above)

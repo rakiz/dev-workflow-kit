@@ -1,0 +1,2 @@
+- **major** — `copy_many()` reports failed copies as successful (`incremental.py:18-27`). `copy_file()` suppresses `OSError`, so missing/unreadable sources still reach `done.append(dst)`; callers may record nonexistent or truncated files as synced and skip retrying them.
+- **minor** — `filter_excluded()` leaks state across calls via the mutable default `excluded=[]` (`incremental.py:10-15`). Later calls can return paths absent from their input, producing incorrect exclusions in a long-running process.

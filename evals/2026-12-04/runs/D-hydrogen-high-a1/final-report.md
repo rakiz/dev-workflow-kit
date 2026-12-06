@@ -1,0 +1,6 @@
+Wrote `DESIGN-d1.md` in `/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-59871/DESIGN-d1.md`.
+
+Key highlights of the design:
+- **Grounding (`synccli.py`, `snaputil.py`)**: Reuses `snaputil.list_snapshots`, `snaputil.snapshot_disk_usage`, and `synccli.changed_files`; explicitly overrides `synccli.scan_files`, `synccli.file_state`, `synccli.build_manifest`, `synccli.copy_file`, `synccli.sync`, `snaputil.prune_snapshots`, `snaputil.safe_snapshot_path` (path-traversal bug), and `snaputil.is_stale` (`<=` bug) with exact file/line citations and reasons.
+- **Concurrency, Atomicity & Recovery**: Exclusive writer `flock` (`.backupctl.lock`), per-snapshot shared/exclusive reader locks (`.locks/<snap>.lock`), staging under `.staging/` + `.committed` seal before atomic `os.replace` into `snap-*`, and deterministic startup recovery for abandoned `.staging/`, `.deleting/`, corrupt `index.json` (re-derived from verified `snap-*` trees), and unsealed/corrupt snapshots.
+- **Performance & Scaling**: Grounded in measurements on this host (`5,000` files / `~100 MB` in `1.431 s` chunked+SHA-256), deriving an initial 1 GB / 50k-file budget of `<= 35 s` (`normal`) / `<= 50 s` (`strict`) and explicit memory/disk/I/O bounds over $N$, $F$, $B$, and $K$.

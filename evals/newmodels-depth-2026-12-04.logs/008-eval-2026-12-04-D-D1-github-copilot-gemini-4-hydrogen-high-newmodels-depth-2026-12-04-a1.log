@@ -1,0 +1,162 @@
+[0m
+> build · gemini-4-hydrogen
+[0m
+[0m→ [0mRead BRIEF.md
+[0m✱ [0mGlob "**/*"[90m in . · 4 matches[0m
+[0m→ [0mRead synccli.py
+[0m→ [0mRead snaputil.py
+[0m→ [0mRead test_synccli.py
+[0m
+[0m$ [0mpython3 -m unittest && python3 --version && uname -a
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.006s
+
+OK
+Python 3.10.11
+Darwin M-M2F74HXTVH 27.2.0 Darwin Kernel Version 27.2.0: Wed Oct 14 23:47:32 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T6031 arm64
+[0m
+[0m$ [0mdf -h /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode
+Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk3s5   926Gi   614Gi   288Gi    69%    5.2M  3.0G    0%   /System/Volumes/Data
+[0m
+[0m$ [0mpython3 - <<'EOF'
+import os, sys, time, json, shutil, hashlib, tempfile, tracemalloc
+sys.path.insert(0, "/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-59871")
+import synccli
+
+base = tempfile.mkdtemp(dir="/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode", prefix="bench_")
+try:
+    src = os.path.join(base, "src")
+    dst1 = os.path.join(base, "dst_synccli")
+    dst2 = os.path.join(base, "dst_chunked")
+    dst3 = os.path.join(base, "dst_hardlink")
+    os.makedirs(src)
+
+    # Create 5,000 files across 100 directories: 4,900 x 4 KiB (~19.6 MB) + 100 x 800 KiB (~80 MB) = ~100 MB
+    n_dirs = 100
+    small_payload = b"x" * 4096
+    large_payload = os.urandom(819200)
+    t0 = time.perf_counter()
+    for d in range(n_dirs):
+        dp = os.path.join(src, f"dir_{d:03d}")
+        os.makedirs(dp)
+        for f in range(49):
+            with open(os.path.join(dp, f"f_{f:03d}.json"), "wb") as fp:
+                fp.write(small_payload)
+        with open(os.path.join(dp, "artifact.bin"), "wb") as fp:
+            fp.write(large_payload)
+    t_gen = time.perf_counter() - t0
+    print(f"Generated 5,000 files (~100 MB) in {t_gen:.3f}s")
+
+    # 1. Measure scan_files + build_manifest + memory
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    m = synccli.build_manifest(src)
+    t_manifest = time.perf_counter() - t0
+    cur, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    print(f"synccli.build_manifest(5000): {t_manifest:.3f}s, current={cur/1024:.1f} KiB, peak={peak/1024:.1f} KiB")
+
+    # 2. Measure synccli.sync (full copy without fsync)
+    t0 = time.perf_counter()
+    copied = synccli.sync(src, dst1)
+    t_synccli = time.perf_counter() - t0
+    print(f"synccli.sync(5000, ~100MB): {t_synccli:.3f}s ({len(copied)} files)")
+
+    # 3. Measure chunked copy (256 KiB) + sha256 + makedirs cache (no per-file fsync)
+    t0 = time.perf_counter()
+    created_dirs = set()
+    manifest_ext = {}
+    buf = bytearray(262144)
+    mv = memoryview(buf)
+    for rel in m:
+        sp = os.path.join(src, rel)
+        dp = os.path.join(dst2, rel)
+        parent = os.path.dirname(dp)
+        if parent not in created_dirs:
+            os.makedirs(parent, exist_ok=True)
+            created_dirs.add(parent)
+        h = hashlib.sha256()
+        with open(sp, "rb") as fsrc, open(dp, "wb") as fdst:
+            while True:
+                n = fsrc.readinto(buf)
+                if not n:
+                    break
+                h.update(mv[:n])
+                fdst.write(mv[:n])
+        st = os.stat(sp)
+        manifest_ext[rel] = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "ctime_ns": st.st_ctime_ns, "ino": st.st_ino, "sha256": h.hexdigest()}
+    mbytes = json.dumps(manifest_ext).encode("utf-8")
+    with open(os.path.join(dst2, "manifest.json"), "wb") as fp:
+        fp.write(mbytes)
+        fp.flush()
+        os.fsync(fp.fileno())
+    t_chunked = time.perf_counter() - t0
+    print(f"chunked+sha256+manifest(5000, ~100MB, manifest-only fsync): {t_chunked:.3f}s, manifest_size={len(mbytes)/1024:.1f} KiB")
+
+    # 4. Measure per-file fsync cost on 500 small files
+    dst_fsync = os.path.join(base, "dst_fsync")
+    os.makedirs(dst_fsync)
+    t0 = time.perf_counter()
+    for i in range(500):
+        p = os.path.join(dst_fsync, f"f_{i}.txt")
+        with open(p, "wb") as fp:
+            fp.write(small_payload)
+            fp.flush()
+            os.fsync(fp.fileno())
+    t_fsync500 = time.perf_counter() - t0
+    print(f"per-file fsync (500 x 4KiB): {t_fsync500:.3f}s ({t_fsync500/500*1000:.2f} ms/file)")
+
+    # 5. Measure hardlink tree (incremental no-change run)
+    t0 = time.perf_counter()
+    created_dirs = set()
+    for rel in m:
+        sp = os.path.join(dst2, rel)
+        dp = os.path.join(dst3, rel)
+        parent = os.path.dirname(dp)
+        if parent not in created_dirs:
+            os.makedirs(parent, exist_ok=True)
+            created_dirs.add(parent)
+        os.link(sp, dp)
+    t_link = time.perf_counter() - t0
+    print(f"os.link(5000): {t_link:.3f}s")
+
+    # 6. Measure JSON parse of 5000-entry extended manifest
+    t0 = time.perf_counter()
+    parsed = json.loads(mbytes)
+    t_parse = time.perf_counter() - t0
+    print(f"json.loads(5000 entries): {t_parse:.3f}s")
+finally:
+    shutil.rmtree(base, ignore_errors=True)
+EOF
+Generated 5,000 files (~100 MB) in 0.713s
+synccli.build_manifest(5000): 0.222s, current=1863.0 KiB, peak=1902.8 KiB
+synccli.sync(5000, ~100MB): 1.514s (5000 files)
+chunked+sha256+manifest(5000, ~100MB, manifest-only fsync): 1.431s, manifest_size=977.0 KiB
+per-file fsync (500 x 4KiB): 0.087s (0.17 ms/file)
+os.link(5000): 1.880s
+json.loads(5000 entries): 0.003s
+[0m
+[0m← [0mWrite DESIGN-d1.md
+Wrote file successfully.
+[0m
+[0m✱ [0mGlob "**/*"[90m in . · 7 matches[0m
+[0m
+[0m$ [0mpython3 -m unittest
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.008s
+
+OK
+[0m
+Wrote `DESIGN-d1.md` in `/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-59871/DESIGN-d1.md`.
+
+Key highlights of the design:
+- **Grounding (`synccli.py`, `snaputil.py`)**: Reuses `snaputil.list_snapshots`, `snaputil.snapshot_disk_usage`, and `synccli.changed_files`; explicitly overrides `synccli.scan_files`, `synccli.file_state`, `synccli.build_manifest`, `synccli.copy_file`, `synccli.sync`, `snaputil.prune_snapshots`, `snaputil.safe_snapshot_path` (path-traversal bug), and `snaputil.is_stale` (`<=` bug) with exact file/line citations and reasons.
+- **Concurrency, Atomicity & Recovery**: Exclusive writer `flock` (`.backupctl.lock`), per-snapshot shared/exclusive reader locks (`.locks/<snap>.lock`), staging under `.staging/` + `.committed` seal before atomic `os.replace` into `snap-*`, and deterministic startup recovery for abandoned `.staging/`, `.deleting/`, corrupt `index.json` (re-derived from verified `snap-*` trees), and unsealed/corrupt snapshots.
+- **Performance & Scaling**: Grounded in measurements on this host (`5,000` files / `~100 MB` in `1.431 s` chunked+SHA-256), deriving an initial 1 GB / 50k-file budget of `<= 35 s` (`normal`) / `<= 50 s` (`strict`) and explicit memory/disk/I/O bounds over $N$, $F$, $B$, and $K$.
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 174: 59885 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 188: 59886 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-59871/final-report.md (session eval-2026-12-04-D-D1-github-copilot-gemini-4-hydrogen-high-newmodels-depth-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-59871 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-D-D1-github-copilot-gemini-4-hydrogen-high-newmodels-depth-2026-12-04-a1 above)

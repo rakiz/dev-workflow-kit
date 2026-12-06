@@ -1,0 +1,13 @@
+**Change these first.** The latency, crash, and single-instance claims contradict the mechanisms they depend on.
+
+1. **Debounce never ends on a hot file.** Quiet period restarts on every observed change, and `int(st_mtime)` only moves once per second. A file written more than once a second (build output, log, editor autosave) is never quiet, so it is never copied. The "at most 200 ms even while written continuously" claim is false. Cap debounce (e.g. max-wait) and compare `st_mtime_ns`, not whole seconds.
+
+2. **Polling does not leave headroom.** 50k `stat`s every 500 ms is ~100k syscalls/s, plus a full manifest JSON load/parse every cycle. "Well under 100 ms" is a cold-cache fantasy; on a laptop disk or network mount one scan exceeds the poll interval and the daemon falls behind permanently. Watchers (FSEvents on macOS) with a rare full reconcile, not a reject-them note.
+
+3. **Journal does not make a crash safe.** Append is not flushed (`write` without `flush`/`fsync`), so a crash loses the tail. Replay never runs, and the journal is never truncated — it grows forever and a corrupt last line kills startup via `json.loads`. Manifest is rewritten in place with no `fsync`: a crash mid-write yields a partial JSON that `load_manifest` cannot parse, and nothing repairs it. Use temp + `fsync` + rename for the manifest; fsync the journal; truncate it after a durable commit.
+
+4. **The PID lock is not a lock.** `exists` then `open` is a TOCTOU race — two starts both pass. It is taken and released every cycle, so the "exactly one writer" claim is false for the window the design itself describes. A second instance does not "merge cleanly": it loads a stale manifest, diffs against it, and overwrites `dst`. A dead PID also locks the daemon out forever (no stale-PID check). Use `O_CREAT|O_EXCL` or `flock`, hold it for the process lifetime.
+
+5. **Copies are not atomic or ordered.** `open(dst, "wb")` truncates `dst` before the write finishes, so a crash or a concurrent reader sees a partial file — the re-stat check does not prevent that. Write to a temp in `dst` and `os.rename`. Journal append order is completion order, not dependency order; a rename is delete+create with no generation, so a crash between them deletes the destination and never recreates it.
+
+6. **Deletions are specified and not designed.** Nothing in the poll loop removes files absent from `src`. "Reconcile on the next poll" has no mechanism. Also missing: symlink handling (`os.walk` follows them — a symlink cycle hangs the scan), and errors are not isolated (a permission error in `snapshot` or `flush_one` kills the daemon, contradicting "a transient source error never takes the daemon down").

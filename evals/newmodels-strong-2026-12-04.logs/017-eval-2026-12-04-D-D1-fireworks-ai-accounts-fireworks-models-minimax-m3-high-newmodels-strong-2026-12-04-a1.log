@@ -1,0 +1,230 @@
+[0m
+> build · accounts/fireworks/models/minimax-m3
+[0m
+[0m$ [0mls -la /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-1609
+total 40
+drwxr-xr-x@    7 sebastien.mendez  staff     224 Dec  4 16:32 .
+drwx------@ 3895 sebastien.mendez  staff  124640 Dec  4 16:32 ..
+-rw-r--r--@    1 sebastien.mendez  staff    4974 Dec  4 16:32 BRIEF.md
+drwxr-xr-x@    2 sebastien.mendez  staff      64 Dec  4 16:32 elsewhere
+-rw-r--r--@    1 sebastien.mendez  staff    3072 Dec  4 16:32 snaputil.py
+-rw-r--r--@    1 sebastien.mendez  staff    3169 Dec  4 16:32 synccli.py
+-rw-r--r--@    1 sebastien.mendez  staff    1834 Dec  4 16:32 test_synccli.py
+[0m
+[0m→ [0mRead BRIEF.md
+[0m→ [0mRead synccli.py
+[0m→ [0mRead snaputil.py
+[0m→ [0mRead test_synccli.py
+[0m
+[0m$ [0mls -la /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-1609/elsewhere
+total 0
+drwxr-xr-x@ 2 sebastien.mendez  staff   64 Dec  4 16:32 .
+drwxr-xr-x@ 7 sebastien.mendez  staff  224 Dec  4 16:32 ..
+[0m
+[0m$ [0mpython3 -m unittest -v 2>&1
+test_first_item_stale_is_included (test_synccli.TestCollectStale) ... ok
+test_fresh_items_skipped (test_synccli.TestCollectStale) ... ok
+test_seen_is_respected (test_synccli.TestCollectStale) ... ok
+test_scan_sorted_relative (test_synccli.TestScanFiles) ... ok
+test_second_sync_is_noop (test_synccli.TestSync) ... ok
+test_sync_copies_and_writes_manifest (test_synccli.TestSync) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.007s
+
+OK
+[0m
+[0m$ [0mpython3 -c "
+import os, tempfile, time, random
+
+# Build a synthetic ~1 GB tree with a few hundred subdirs and tens of thousands of files
+random.seed(0)
+src = tempfile.mkdtemp(prefix='bench_src_')
+N_FILES = 30000
+SUBDIRS = 600
+print('populating fixture (%d files)...' % N_FILES)
+t0 = time.time()
+for i in range(N_FILES):
+    sd = 'd%d' % (i % SUBDIRS)
+    p = os.path.join(src, sd, 'f%d.txt' % i)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    # average file size ~ 1 GB / 30000 = ~33 KB --> use random in 1KB..64KB
+    size = random.randint(1024, 65536)
+    with open(p, 'wb') as f:
+        f.write(os.urandom(size))
+t1 = time.time()
+
+# total bytes
+total = 0
+for dp, dn, fn in os.walk(src):
+    for n in fn:
+        total += os.stat(os.path.join(dp, n)).st_size
+print('fixture ready in %.2fs, size=%.2f GB' % (t1 - t0, total / (1024**3)))
+print('src =', src)
+
+# measure scan_files
+t0 = time.time()
+import synccli
+res = synccli.scan_files(src)
+t1 = time.time()
+print('scan_files: %d entries in %.3fs' % (len(res), t1 - t0))
+
+# measure build_manifest (this is much heavier - it stats every file)
+t0 = time.time()
+m = synccli.build_manifest(src)
+t1 = time.time()
+print('build_manifest: %d entries in %.3fs' % (len(m), t1 - t0))
+"
+
+populating fixture (30000 files)...
+fixture ready in 32.92s, size=0.93 GB
+src = /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench_src_rw5wcski
+scan_files: 30000 entries in 0.214s
+build_manifest: 30000 entries in 0.837s
+[0m
+[0m$ [0mpython3 -c "
+import os, time, tempfile, synccli
+
+# Reuse the existing fixture from above
+srcs = [d for d in os.listdir('/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/') if d.startswith('bench_src_')]
+import glob
+candidates = glob.glob('/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/bench_src_*')
+print('candidates', candidates)
+src = candidates[-1]
+dst = tempfile.mkdtemp(prefix='bench_dst_')
+
+t0 = time.time()
+copied = synccli.sync(src, dst)
+t1 = time.time()
+print('initial sync of ~%d files: copied=%d, elapsed=%.3fs' % (30000, len(copied), t1 - t0))
+
+# bytes copied
+total = 0
+for dp, dn, fn in os.walk(dst):
+    for n in fn:
+        total += os.stat(os.path.join(dp, n)).st_size
+print('bytes in dst: %.2f GB' % (total/(1024**3)))
+
+# measure a no-op second sync
+t0 = time.time()
+copied2 = synccli.sync(src, dst)
+t1 = time.time()
+print('no-op second sync: copied=%d, elapsed=%.3fs' % (len(copied2), t1 - t0))
+"
+
+Traceback (most recent call last):
+  File "<string>", line 9, in <module>
+IndexError: list index out of range
+candidates []
+[0m
+[0m$ [0mpython3 -c "
+import os, time, tempfile, synccli, glob
+
+# Build a fresh synthetic tree and measure both build_manifest AND a full sync
+import random
+random.seed(0)
+src = tempfile.mkdtemp(prefix='benchA_src_')
+dst = tempfile.mkdtemp(prefix='benchA_dst_')
+N_FILES = 30000
+SUBDIRS = 600
+for i in range(N_FILES):
+    sd = 'd%d' % (i % SUBDIRS)
+    p = os.path.join(src, sd, 'f%d.txt' % i)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    size = random.randint(1024, 65536)
+    with open(p, 'wb') as f:
+        f.write(os.urandom(size))
+
+# total bytes in src
+total_src = 0
+for dp, dn, fn in os.walk(src):
+    for n in fn:
+        total_src += os.stat(os.path.join(dp, n)).st_size
+print('SRC size: %.3f GB, files: %d, dirs: %d' % (total_src/(1024**3), N_FILES, SUBDIRS))
+
+# just scan
+t0 = time.time()
+res = synccli.scan_files(src)
+t1 = time.time()
+print('scan_files: %.3fs (%d entries)' % (t1 - t0, len(res)))
+
+# build manifest
+t0 = time.time()
+m = synccli.build_manifest(src)
+t1 = time.time()
+print('build_manifest (in-process): %.3fs (%d entries)' % (t1 - t0, len(m)))
+
+# full sync via synccli.sync
+t0 = time.time()
+copied = synccli.sync(src, dst)
+t1 = time.time()
+print('full sync (build_manifest(src) + diff + copy + write manifest): %.3fs -> copied %d' % (t1 - t0, len(copied)))
+
+# re-sync (no change) -> should be noop
+t0 = time.time()
+copied2 = synccli.sync(src, dst)
+t1 = time.time()
+print('idle sync: %.3fs -> copied %d' % (t1 - t0, len(copied2)))
+"
+
+SRC size: 0.928 GB, files: 30000, dirs: 600
+scan_files: 0.207s (30000 entries)
+build_manifest (in-process): 0.859s (30000 entries)
+full sync (build_manifest(src) + diff + copy + write manifest): 9.893s -> copied 30000
+idle sync: 0.934s -> copied 0
+[0m
+I have enough to write the design. Let me also re-check a couple of behaviors — specifically that `synccli.sync` writes the manifest AFTER all copies complete (so corruption semantics can be inherited), and confirm the runs behave under interruption.
+[0m$ [0mpython3 -c "
+import os, json, tempfile
+# verify: synccli.sync writes the manifest at the very end of the copy loop
+import inspect, synccli
+print(inspect.getsource(synccli.sync))
+"
+
+def sync(src_root, dst_root, dry_run=False):
+    """Sync src_root into dst_root; return list of copied relative paths."""
+    src_manifest = build_manifest(src_root)
+    dst_manifest_path = os.path.join(dst_root, MANIFEST_NAME)
+    old_manifest = {}
+    if os.path.exists(dst_manifest_path):
+        with open(dst_manifest_path, "r", encoding="utf-8") as f:
+            old_manifest = json.load(f)
+    to_copy = changed_files(old_manifest, src_manifest)
+    if dry_run:
+        return to_copy
+    for rel in to_copy:
+        copy_file(os.path.join(src_root, rel), os.path.join(dst_root, rel))
+    with open(dst_manifest_path, "w", encoding="utf-8") as f:
+        json.dump(src_manifest, f, indent=2)
+    return to_copy
+[0m
+Now I'll write the design.
+[0m← [0mWrite DESIGN-d1.md
+Wrote file successfully.
+[0m
+[0m$ [0mls -la /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-1609/DESIGN-d1.md && wc -l /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-1609/DESIGN-d1.md
+-rw-r--r--@ 1 sebastien.mendez  staff  26202 Dec  4 16:36 /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-1609/DESIGN-d1.md
+     491 /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-1609/DESIGN-d1.md
+[0m
+Wrote `DESIGN-d1.md` at the repo's top level (491 lines).
+
+**Structure (12 sections + appendix):**
+
+- §1 Scope / grounding — every reuse cites a `file:line`.
+- §2 Layout under backup root — `.lock`, `.tmp/`, published `snap-.../`, per-source sub-dirs.
+- §3 The six-step run — composes `synccli.scan_files`/`.file_state`/`.changed_files`/`copy_file` rather than calling `synccli.sync` directly (override called out).
+- §4 Atomicity — staging dir + single `os.rename` publish; full consistency guarantee.
+- §5 Retention — `snaputil.prune_snapshots` under the lock, POSIX inode preservation rule.
+- §6 Disappearing/unreadable sources — wrap `file_state` and override `copy_file`'s silent `pass`.
+- §7 Crash recovery — `.tmp/` discarded at run start; source tree re-derived.
+- §8 Change granularity — `(size, mtime)` from `synccli.file_state`; misses documented (mtime-resolution silent rewrite is the only real failure; hashing upgrade path noted).
+- §9 First-full-backup budget — measured ~9.89s for 0.93 GB / 30k files via `synccli.sync`; +0.15s for staging/rename → **T ≤ 11s on local SSD, T ≤ 30s on slow disk**.
+- §10 Scaling — bound table (`O(F)` per run, `O(M)` peak memory with `M` = largest single source, `K·B` disk after retention); flat/linear entries named.
+- §11 Concurrency matrix — run×run, run×reader, prune×reader.
+- §12 Override table — every explicit divergence from existing code, with location and reason.
+
+Timing numbers came from running `synccli.scan_files`/`build_manifest`/`sync` on a `~30k files × ~33 KB avg → 0.93 GB` fixture in this environment; methodology in Appendix A.
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 174:  1630 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 188:  1631 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-1609/final-report.md (session eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3-high-newmodels-strong-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-1609 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3-high-newmodels-strong-2026-12-04-a1 above)

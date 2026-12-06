@@ -1,0 +1,13 @@
+{
+  "fetched_at": "2026-12-04T17:36:24Z",
+  "models": {
+    "ai-gateway-misc/amazon-ergo-1.0": {
+      "cache_read": 0.03,
+      "cache_write": 1.25,
+      "input": 1.0,
+      "output": 3.0
+    }
+  },
+  "recorded_at": "2026-12-04T17:36:24Z",
+  "source": "opencode models ai-gateway-misc --verbose"
+}

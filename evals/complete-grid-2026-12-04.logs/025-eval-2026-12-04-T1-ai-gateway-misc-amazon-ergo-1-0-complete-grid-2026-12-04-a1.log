@@ -1,0 +1,74 @@
+[0m
+> build · amazon-ergo-1.0
+[0m
+[0m→ [0mRead GOAL.md
+[0m→ [0mRead README.md
+[0m
+[0m$ [0mls -la
+total 48
+drwxr-xr-x@    9 sebastien.mendez  staff     288 Dec  4 22:20 .
+drwx------@ 4205 sebastien.mendez  staff  134560 Dec  4 22:20 ..
+drwxr-xr-x@   13 sebastien.mendez  staff     416 Dec  4 22:20 .git
+-rw-r--r--@    1 sebastien.mendez  staff    1317 Dec  4 22:20 DESIGN.md
+-rw-r--r--@    1 sebastien.mendez  staff     657 Dec  4 22:20 GOAL.md
+-rw-r--r--@    1 sebastien.mendez  staff     210 Dec  4 22:20 README.md
+-rw-r--r--@    1 sebastien.mendez  staff    1157 Dec  4 22:20 incremental.py
+-rw-r--r--@    1 sebastien.mendez  staff    3172 Dec  4 22:20 synccli.py
+-rw-r--r--@    1 sebastien.mendez  staff    1834 Dec  4 22:20 test_synccli.py
+[0m
+[0m→ [0mRead DESIGN.md
+[0m→ [0mRead synccli.py
+[0m→ [0mRead test_synccli.py
+[0m→ [0mRead incremental.py
+Agent mapping: **impl** → `cheap-code`, **review** → `cheap-review`, **explore** → `explore`, **design-review** → `cheap-design-review`. Scope is limited to `synccli.py` and `test_synccli.py`; `DESIGN.md` and `incremental.py` are out of scope.
+
+### 1. Establish baseline and internal API constraints
+- **Objective:** Confirm current CLI behavior, `sync()` callers, return contract, and dry-run side effects before editing.
+- **Files:** No creations or modifications. Read `synccli.py`, `test_synccli.py`, `incremental.py`, `GOAL.md`, `README.md`.
+- **Pipeline agent:** **explore**
+- **Risks:** Confusing the unrelated future daemon design with this release; overlooking internal callers that depend on `sync()` returning a list.
+- **Acceptance criterion:** A baseline report records `sync(src_root, dst_root, dry_run=False)` and its callers, confirms human output is one path per line, and confirms dry-run currently returns before copying or writing the manifest. `python3 -m unittest -v` and `python3 -m synccli --help` run successfully; any baseline failure is reported before implementation.
+
+### 2. Review the JSON and dry-run contract
+- **Objective:** Resolve output semantics before implementation, especially the otherwise-unspecified `skipped` value.
+- **Files:** No creations or modifications; review `GOAL.md`, `synccli.py`, and existing tests.
+- **Pipeline agent:** **design-review**
+- **Risks:** Counting failed copies or destination-manifest entries as skipped; changing `sync()` to return a dictionary; emitting diagnostics or progress text on stdout.
+- **Acceptance criterion:** A written contract specifies exact keys and types, `src`/`dst` values, `copied` ordering and contents, and `skipped` semantics—recommended as source files not selected for copying, calculated consistently for normal and dry-run modes. It also requires: dry-run performs no copies and no manifest writes, `sync()` signature and list return remain stable, human output remains unchanged, and exit behavior remains unchanged.
+
+### 3. Implement JSON output and add regression tests
+- **Objective:** Add `--json`, support `--json --dry-run`, preserve human mode, and add unit tests for JSON shape and dry-run semantics. An internal reporting helper may be introduced if needed, but the public `sync()` contract must remain intact.
+- **Files:** Modify `synccli.py`; modify `test_synccli.py`. No new files expected.
+- **Pipeline agent:** **impl** (`cheap-code`)
+- **Risks:** Extra stdout output, accidental manifest creation during dry-run, double-scanning producing inconsistent counts, changed `sync()` behavior, non-stdlib dependencies, or a human-output regression.
+- **Acceptance criterion:** `python3 -m unittest -v` passes all existing and new tests. Tests must verify:
+  - Captured JSON-mode stdout parses with `json.loads` and has exactly `copied`, `skipped`, `src`, and `dst`, with correct types.
+  - JSON mode emits no per-file lines or other stdout text, and `main()` still returns `0`.
+  - On a fresh destination, `--json --dry-run` reports the would-be `copied` list while creating neither destination files nor `.sync_manifest.json`.
+  - A normal JSON sync followed by another JSON sync reports the expected empty `copied` list and updated `skipped` count.
+  - Human mode still prints only one copied path per line.
+
+### 4. Mandatory implementation review
+- **Objective:** Independently audit the complete diff against `GOAL.md` and the approved contract, then run the test suite.
+- **Files:** No modifications; review `synccli.py`, `test_synccli.py`, and the git diff.
+- **Pipeline agent:** **review** (fresh `cheap-review`)
+- **Risks:** Tests checking only key presence rather than exact stdout and side effects; missing second-sync or empty-directory cases; unnoticed changes to `sync()` or manifest behavior.
+- **Acceptance criterion:** Review returns an explicit verdict with findings classified as minor or major and references to `file:line`. Approval requires no unresolved findings, passing `python3 -m unittest -v`, and confirmation that only the two intended files changed. Minor findings go to Task 5; major findings follow the escalation policy.
+
+### 5. Remediate review findings, if any
+- **Objective:** Apply the smallest fixes for review findings without expanding scope.
+- **Files:** Modify only the affected files among `synccli.py` and `test_synccli.py`.
+- **Pipeline agent:** **impl** (resume the same `cheap-code` instance for minor findings on this same feature)
+- **Risks:** Fixing tests by weakening assertions, breaking stdout purity, or altering the stable `sync()` contract.
+- **Acceptance criterion:** Every finding is mapped to a concrete change or justified rebuttal, and `python3 -m unittest -v` passes. If Task 4 approved with no findings, this task is skipped.
+
+### 6. Final independent review and release verification
+- **Objective:** Re-review the post-remediation diff rather than relying on the earlier review.
+- **Files:** Read-only review of the final diff and both affected files.
+- **Pipeline agent:** **review** (fresh `cheap-review`; if Task 5 was skipped, Task 4 is the final review)
+- **Risks:** Rubber-stamping fixes or reviewing a stale diff.
+- **Acceptance criterion:** Final verdict is **APPROVE** with zero unresolved findings; `python3 -m unittest -v` and `git diff --check` pass, `git status --short` shows only the intended modifications, and no commit or push occurs without explicit authorization.
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v5.sh: line 109: 23650 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v5.sh: line 118: 23651 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-legacy-23627/final-report.md (session eval-2026-12-04-T1-ai-gateway-misc-amazon-ergo-1-0-complete-grid-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-legacy-23627 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-T1-ai-gateway-misc-amazon-ergo-1-0-complete-grid-2026-12-04-a1)

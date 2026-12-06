@@ -272,7 +272,7 @@ GOLDEN = [  # (curve key, bucket label, pinned median $ per MTok)
 def check_context_profile(html, failures):
     """#context-profile gate, fail-closed, tamper-proof on the published numbers:
     the section is REGENERATED from context-profile.tsv (every table cell, every point's
-    coordinates and tooltip, every n label, the footnote, the snapshot line) and must equal
+    coordinates and tooltip, the footnote, the snapshot line; message counts are not rendered) and must equal
     the published section byte for byte. Then the snapshot identity is checked, and the
     haiku 100-200K median is recomputed from the live store (2% tolerance on the MEDIAN only;
     the store's drift is REPORTED, never a failure). Returns the number of drawn curves."""

@@ -1,0 +1,3 @@
+- Major — `incremental.py:13-16`: `filter_excluded()` uses a shared mutable default, so subsequent calls retain prior excluded paths and can leak stale results into unrelated sync batches.
+- Major — `incremental.py:22-29`: `copy_many()` reports success after `copy_file()` even when copying failed, because `synccli.copy_file()` suppresses `OSError`. Callers can mark failed files as copied and persist incorrect sync state.
+- Minor — `incremental.py:37-38`: `merge_manifest()` blindly assumes each old entry has `mtime`; malformed or legacy manifest entries cause a `KeyError`, preventing sync rather than falling back to the new state.

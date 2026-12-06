@@ -1,0 +1,6 @@
+PRICE-FRESHNESS: n/a (no ai-gateway-misc arm in this campaign)
+10:30:06 001 D/fireworks-ai/accounts/fireworks/models/kimi-k3p1-pro/high/a1 ok spent=0.6243 recorded=0.6243 estimated_misc=0.0000 (estimated)
+10:48:46 002 D/fireworks-ai/accounts/fireworks/models/kimi-k3p1-pro/max/a1 ok spent=1.7760 recorded=1.7760 estimated_misc=0.0000 (estimated)
+10:50:06 003 IR/fireworks-ai/accounts/fireworks/models/kimi-k3p1-pro/high/a1 ok spent=1.8693 recorded=1.8693 estimated_misc=0.0000 (estimated)
+10:56:17 004 IR/fireworks-ai/accounts/fireworks/models/kimi-k3p1-pro/max/a1 ok spent=2.0890 recorded=2.0890 estimated_misc=0.0000 (estimated)
+CAMPAIGN DONE id=deepseek-repl-kimik31pro-2026-12-04 spent=2.0890 recorded=2.0890 estimated_misc=0.0000 (estimated) budget_usd=5.00

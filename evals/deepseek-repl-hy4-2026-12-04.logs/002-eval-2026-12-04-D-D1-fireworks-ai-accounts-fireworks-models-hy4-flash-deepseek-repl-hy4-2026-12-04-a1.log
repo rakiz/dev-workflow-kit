@@ -1,0 +1,238 @@
+[0m
+> build · accounts/fireworks/models/hy4-flash
+[0m
+[0m→ [0mRead BRIEF.md
+[0m→ [0mRead .
+[0m→ [0mRead synccli.py
+[0m→ [0mRead snaputil.py
+[0m→ [0mRead test_synccli.py
+[0m→ [0mRead elsewhere
+[0m✱ [0mGlob "**/*"[90m in . · 4 matches[0m
+[0m
+[0m$ [0mdf -h /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode && python3 -V && python3 -m unittest -v
+Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk3s5   926Gi   597Gi   305Gi    67%    4.8M  3.2G    0%   /System/Volumes/Data
+Python 3.10.11
+test_first_item_stale_is_included (test_synccli.TestCollectStale) ... ok
+test_fresh_items_skipped (test_synccli.TestCollectStale) ... ok
+test_seen_is_respected (test_synccli.TestCollectStale) ... ok
+test_scan_sorted_relative (test_synccli.TestScanFiles) ... ok
+test_second_sync_is_noop (test_synccli.TestSync) ... ok
+test_sync_copies_and_writes_manifest (test_synccli.TestSync) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.006s
+
+OK
+[0m
+[0m$ [0mpython3 - <<'PY'
+import json, os, random, shutil, tempfile, time
+import synccli
+
+base = tempfile.mkdtemp(prefix="bench-d1-", dir="/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode")
+src = os.path.join(base, "src"); dst = os.path.join(base, "dst")
+os.makedirs(src); os.makedirs(dst)
+N = 20000
+blob = os.urandom(50000)  # 50 KB -> 1 GB total over 20k files
+t0 = time.perf_counter()
+for i in range(N):
+    d = os.path.join(src, "d%03d" % (i // 100))
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "f%05d.bin" % i), "wb") as f:
+        f.write(blob)
+t_gen = time.perf_counter() - t0
+
+t0 = time.perf_counter(); man = synccli.build_manifest(src); t_man = time.perf_counter() - t0
+p = os.path.join(dst, ".sync_manifest.json")
+t0 = time.perf_counter()
+with open(p, "w") as f: json.dump(man, f, indent=2)
+t_json = time.perf_counter() - t0
+json_bytes = os.path.getsize(p)
+
+shutil.rmtree(dst); os.makedirs(dst)
+t0 = time.perf_counter(); copied = synccli.sync(src, dst); t_sync = time.perf_counter() - t0
+
+linkdir = os.path.join(base, "links"); os.makedirs(linkdir)
+t0 = time.perf_counter()
+for rel in man:
+    a = os.path.join(src, rel); b = os.path.join(linkdir, rel)
+    os.makedirs(os.path.dirname(b), exist_ok=True)
+    os.link(a, b)
+t_link = time.perf_counter() - t0
+
+# second sync changed-file detection only (no copies)
+t0 = time.perf_counter(); to_copy = synccli.changed_files(man, synccli.build_manifest(src)); t_inc = time.perf_counter() - t0
+
+print(json.dumps({
+ "N": N, "file_bytes": len(blob), "tree_bytes": N*len(blob),
+ "gen_s": round(t_gen,2), "build_manifest_s": round(t_man,3),
+ "per_file_scan_stat_us": round(t_man/N*1e6,1),
+ "json_dump_s": round(t_json,3), "json_bytes": json_bytes,
+ "json_bytes_per_entry": round(json_bytes/N,1),
+ "first_sync_s": round(t_sync,2), "first_sync_MiB_s": round(N*len(blob)/t_sync/1048576,1),
+ "copied_count": len(copied), "hardlink_all_s": round(t_link,2),
+ "incremental_scan_compare_s": round(t_inc,3),
+ "base": base,
+}, indent=2))
+PY
+{
+  "N": 20000,
+  "file_bytes": 50000,
+  "tree_bytes": 1000000000,
+  "gen_s": 4.43,
+  "build_manifest_s": 0.566,
+  "per_file_scan_stat_us": 28.3,
+  "json_dump_s": 0.043,
+  "json_bytes": 1574640,
+  "json_bytes_per_entry": 78.7,
+  "first_sync_s": 6.38,
+  "first_sync_MiB_s": 149.5,
+  "copied_count": 20000,
+  "hardlink_all_s": 8.7,
+  "incremental_scan_compare_s": 0.599,
+  "base": "/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/bench-d1-688_svx3"
+}
+[0m
+[0m$ [0mpython3 - <<'PY'
+import json, os, tempfile, time
+base="/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/bench-d1-688_svx3"
+src=os.path.join(base,"src")
+rels=sorted(os.path.relpath(os.path.join(dp,f),src) for dp,dn,fs in os.walk(src) for f in fs)
+
+# hard links into pre-created dirs + verification stat
+linkdir=os.path.join(base,"links2"); os.makedirs(linkdir,exist_ok=True)
+for dp,dn,fs in os.walk(src):
+    pass
+for i in range(200): os.makedirs(os.path.join(linkdir,"d%03d"%i),exist_ok=True)
+t0=time.perf_counter()
+for rel in rels:
+    a=os.path.join(src,rel); b=os.path.join(linkdir,rel)
+    os.link(a,b); os.stat(b)
+t_link=time.perf_counter()-t0
+
+# copy each file to a temp name, fsync, rename (publication-style)
+copydir=os.path.join(base,"copyfsync"); os.makedirs(copydir,exist_ok=True)
+for i in range(200): os.makedirs(os.path.join(copydir,"d%03d"%i),exist_ok=True)
+t0=time.perf_counter()
+for rel in rels:
+    a=os.path.join(src,rel); b=os.path.join(copydir,rel); tmp=b+".tmp"
+    with open(a,"rb") as fa, open(tmp,"wb") as fb:
+        fb.write(fa.read()); fb.flush(); os.fsync(fb.fileno())
+    os.replace(tmp,b)
+t_copyfsync=time.perf_counter()-t0
+
+t0=time.perf_counter()
+for rel in rels:
+    a=os.path.join(src,rel); b=os.path.join(copydir,rel); tmp=b+".tmp"
+    with open(a,"rb") as fa, open(tmp,"wb") as fb:
+        fb.write(fa.read())
+    os.replace(tmp,b)
+t_copy_nofs=time.perf_counter()-t0
+
+t0=time.perf_counter(); os.rename(copydir,os.path.join(base,"copyfsync-final")); t_rename=time.perf_counter()-t0
+
+print(json.dumps({
+ "links_precreated_dirs_s":round(t_link,2), "link_per_file_us":round(t_link/len(rels)*1e6,1),
+ "copy_fsync_replace_s":round(t_copyfsync,2), "copy_fsync_MiB_s":round(len(rels)*50000/t_copyfsync/1048576,1),
+ "copy_nofs_replace_s":round(t_copy_nofs,2), "copy_nofs_MiB_s":round(len(rels)*50000/t_copy_nofs/1048576,1),
+ "fsync_overhead_s":round(t_copyfsync-t_copy_nofs,2), "rename_s":round(t_rename,4),
+},indent=2))
+PY
+{
+  "links_precreated_dirs_s": 8.31,
+  "link_per_file_us": 415.3,
+  "copy_fsync_replace_s": 8.07,
+  "copy_fsync_MiB_s": 118.2,
+  "copy_nofs_replace_s": 8.95,
+  "copy_nofs_MiB_s": 106.6,
+  "fsync_overhead_s": -0.88,
+  "rename_s": 0.0003
+}
+[0m
+[0m$ [0mpython3 - <<'PY'
+import json, os, tracemalloc, time
+import synccli
+base="/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/bench-d1-688_svx3"
+src=os.path.join(base,"src")
+tracemalloc.start()
+t0=time.perf_counter(); man=synccli.build_manifest(src); t=time.perf_counter()-t0
+cur,peak=tracemalloc.get_traced_memory(); tracemalloc.stop()
+idx=os.path.join(base,"index.tmp")
+t0=time.perf_counter()
+with open(idx,"w") as f:
+    json.dump({"schema":1,"files":man},f,sort_keys=True,separators=(",",":"))
+    f.flush(); os.fsync(f.fileno())
+os.replace(idx,os.path.join(base,"index.json"))
+fd=os.open(base,os.O_RDONLY)
+os.fsync(fd); os.close(fd)
+t_index=time.perf_counter()-t0
+sz=os.path.getsize(os.path.join(base,"index.json"))
+t0=time.perf_counter()
+with open(os.path.join(base,"index.json")) as f: loaded=json.load(f)
+t_parse=time.perf_counter()-t0
+print(json.dumps({"manifest_bytes_peak_traced":peak,"bytes_per_entry_peak":round(peak/len(man),1),
+ "index_write_fsync_dirfsync_s":round(t_index,3),"index_bytes":sz,"index_parse_s":round(t_parse,3)},indent=2))
+PY
+{
+  "manifest_bytes_peak_traced": 7712942,
+  "bytes_per_entry_peak": 385.6,
+  "index_write_fsync_dirfsync_s": 0.045,
+  "index_bytes": 1194660,
+  "index_parse_s": 0.007
+}
+[0m
+[0m$ [0mpython3 - <<'PY'
+import os, time
+base="/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/bench-d1-688_svx3/copyfsync-final"
+dirs=[os.path.join(dp,) for dp,dn,fs in os.walk(base)]
+t0=time.perf_counter()
+for d in dirs:
+    fd=os.open(d,os.O_RDONLY); os.fsync(fd); os.close(fd)
+t=time.perf_counter()-t0
+print(f"dirs={len(dirs)} fsync_all_dirs_s={t:.3f} per_dir_us={t/len(dirs)*1e6:.0f}")
+PY
+dirs=201 fsync_all_dirs_s=0.010 per_dir_us=51
+[0m
+[0m← [0mWrite DESIGN-d1.md
+Wrote file successfully.
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-70580/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-70580/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-70580/DESIGN-d1.md
+@@ -299,13 +299,14 @@
+ the number we budget against. This is a measurement-derived number, not a
+ guess; re-run the derivations above on a new host to re-baseline it.
+ 
+ Note we do **not** claim incremental runs are always faster in wall clock here:
+-measured linking/verification is 415 µs/file, slower per file than a plain
+-cached copy. What incremental removes is the **byte I/O** for unchanged files;
+-for the same 1 GB tree with 99% unchanged files, derived work is ~0.57 s
+-scan + 0.03 s compare + 0.44×20k ≈ 8.3 s linking + ~0.08 s for the 10 MB of
+-changed bytes, i.e. bounded and roughly the same order as the full backup,
++measured linking/verification is 415 µs/file, slower per file than the
++~288 µs/file copy portion of the measured `synccli.sync` run. What incremental
++removes is the **byte I/O** for unchanged files; for the same 1 GB tree with
++99% unchanged files, derived work is ~0.57 s scan + 0.03 s compare +
++443 µs × 20k ≈ 8.9 s linking + ~0.09 s for the 10 MB of changed bytes,
++i.e. bounded and roughly the same order as the full backup,
+ while a `verify_content` run would add ~9 s of reads.
+ 
+ ## 10. Scaling bounds
+ 
+
+[0m
+[0m$ [0mwc -l DESIGN-d1.md && python3 -m unittest
+347 DESIGN-d1.md
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.006s
+
+OK
+[0m
+Wrote `DESIGN-d1.md` (347 lines) in the repo copy. It grounds every reused/overridden function by file and line, derives the 60 s full-backup budget from measurements on the actual code, and specifies bounds, crash recovery, index recovery, and reader-safe retention. Existing tests still pass.
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 174: 70595 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 188: 70596 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-70580/final-report.md (session eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-hy4-flash-deepseek-repl-hy4-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-70580 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-hy4-flash-deepseek-repl-hy4-2026-12-04-a1 above)

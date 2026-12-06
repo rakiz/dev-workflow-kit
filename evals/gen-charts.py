@@ -29,9 +29,20 @@ FULLIDS = {
     "dsflash": "ai-gateway-misc/fw-deepseek-v4.1-flash",
     "1017": "fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash-1017",
     "minimax": "fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash",
+    "minimax-m3": "fireworks-ai/accounts/fireworks/models/minimax-m3",
     "qwen": "fireworks-ai/accounts/fireworks/models/qwen3p8-2p4t-a95b",
+    "qwen4-max": "fireworks-ai/accounts/fireworks/models/qwen4-max",
+    "qwen3p8-max": "fireworks-ai/accounts/fireworks/models/qwen3p8-max",
     "muse": "fireworks-ai/accounts/fireworks/models/muse-spark-open",
     "kimi": "fireworks-ai/accounts/fireworks/models/kimi-k3p1-pro",
+    "kimi-k3": "fireworks-ai/accounts/fireworks/models/kimi-k3",
+    "kimi-k3p1": "fireworks-ai/accounts/fireworks/models/kimi-k3p1-pro",
+    "hy4": "fireworks-ai/accounts/fireworks/models/hy4-flash",
+    "inkling-mini": "fireworks-ai/accounts/fireworks/models/inkling-2-mini",
+    "inkling-small": "fireworks-ai/accounts/fireworks/models/inkling-2-small",
+    "ultramarine": "fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us",
+    "ember": "fireworks-ai/accounts/fireworks/models/ember-1",
+    "ergo": "ai-gateway-misc/amazon-ergo-1.0",
     "mai-code-2": "github-copilot/mai-code-2",
     "mai-code-2-flash": "github-copilot/mai-code-2-flash",
 }
@@ -541,17 +552,71 @@ def patch_roster_ops(src):
     return src[:a] + sec + src[b:]
 
 
+# Workflow order of the roster rows (the order the bench charts follow). A stage column
+# names each row's place in the workflow; rows are sorted by stage, then kept in their
+# existing relative order. A seat name missing from this map is an error, not a guess.
+ROSTER_STAGES = [
+    ("orchestration", ["Orchestration"]),
+    ("explore", ["explore"]),
+    ("design", ["cheap-design", "strong-design", "strong-design-alternative", "strong-design-alternative2"]),
+    ("design-review", ["cheap-design-review", "strong-design-review", "strong-design-review-alternative",
+                       "strong-design-review-alternative2"]),
+    ("mechanical", ["cheap-mech"]),
+    ("impl", ["cheap-code", "strong-code", "strong-code-alternative", "strong-code-alternative2"]),
+    ("impl-review", ["cheap-review", "strong-review", "strong-review-alternative", "strong-review-alternative2"]),
+    ("deep-consult", ["deep"]),
+]
+ROSTER_STAGE_OF = {seat: stage for stage, seats in ROSTER_STAGES for seat in seats}
+
+
+def roster_stage(seat_text):
+    """The workflow stage of a roster row, from its seat cell text."""
+    seat = seat_text.split(" (")[0].strip()
+    if seat not in ROSTER_STAGE_OF:
+        raise SystemExit(f"roster: seat {seat!r} has no workflow stage (add it to ROSTER_STAGES)")
+    return ROSTER_STAGE_OF[seat]
+
+
+def order_roster(src):
+    """Adds a Stage column (first) to the #roster table and sorts its rows by workflow stage.
+    Idempotent: an existing stage cell is replaced; the alternating row shading is recomputed."""
+    a = src.index('<section id="roster">'); b = src.index('<section id="charts">')
+    sec = src[a:b]
+    if '<th>Stage</th>' not in sec:
+        sec = sec.replace('<th>Seat (rung)</th>', '<th>Stage</th><th>Seat (rung)</th>', 1)
+    t0 = sec.index("<tbody>") + len("<tbody>"); t1 = sec.index("</tbody>")
+    rows = []
+    for i, m in enumerate(re.finditer(r"<tr([^>]*)>(.*?)</tr>", sec[t0:t1], re.S)):
+        body = re.sub(r'<td class="stage">.*?</td>', "", m.group(2), flags=re.S)
+        cells = re.findall(r"<td[^>]*>.*?</td>", body, re.S)
+        stage = roster_stage(re.sub(r"<[^>]+>", "", cells[0]).strip())
+        rows.append((ROSTER_STAGES_INDEX[stage], i, stage, body))
+    rows.sort(key=lambda r: (r[0], r[1]))
+    out = []
+    for pos, (_k, _i, stage, body) in enumerate(rows):
+        cls = ' class="alt"' if pos % 2 else ""
+        out.append(f'<tr{cls}><td class="stage">{html.escape(stage)}</td>{body}</tr>')
+    sec = sec[:t0] + "\n      " + "\n      ".join(out) + "\n    " + sec[t1:]
+    return src[:a] + sec + src[b:]
+
+
+ROSTER_STAGES_INDEX = {stage: i for i, (stage, _s) in enumerate(ROSTER_STAGES)}
+
 
 # ---- Artificial-Analysis-style ops charts (time per task, tokens per task) ----
 ARM_CHALLENGERS = [("qwen", "medium"), ("carbon", "high"), ("gpt-6.2-sol", "high")]
-OPS_BENCHES = [("O", "O (orchestration)"), ("IR", "IR (impl review)"), ("DR2", "DR-v2 (design review)"),
-               ("I2-RG4", "I-v2 RG4 (implementation)"), ("D", "D (design authoring)")]
+# display order = workflow order (orchestration, design, design review, implementation, impl review)
+OPS_BENCHES = [("O", "O (orchestration)"), ("D", "D (design authoring)"), ("DR2", "DR-v2 (design review)"),
+               ("I2-RG4", "I-v2 RG4 (implementation)"), ("IR", "IR (impl review)")]
 FAM_COLOR = {"glm": "#1a7f37", "haiku": "#b3261e", "sonnet": "#b3261e", "opus": "#b3261e", "fable": "#b3261e",
-             "dsflash": "#0b57d0", "1017": "#0b57d0", "minimax": "#6d28d9", "qwen": "#d97706",
+             "dsflash": "#0b57d0", "1017": "#0b57d0", "minimax": "#6d28d9", "minimax-m3": "#6d28d9", "qwen": "#d97706",
+             "qwen4-max": "#d97706", "qwen3p8-max": "#d97706",
              "terra": "#a16207", "sol": "#a16207", "gpt-6.2-sol": "#a16207", "astra": "#a16207",
              "argon": "#0891b2", "carbon": "#0891b2", "hydrogen": "#0891b2", "gem38": "#0891b2",
-             "muse": "#c2185b", "kimi": "#52525b",
-             "mai-code-2": "#e11d48", "mai-code-2-flash": "#e11d48"}
+             "muse": "#c2185b", "kimi": "#52525b", "kimi-k3": "#52525b", "kimi-k3p1": "#52525b",
+             "mai-code-2": "#e11d48", "mai-code-2-flash": "#e11d48",
+             "hy4": "#0f766e", "inkling": "#7c3aed", "inkling-mini": "#7c3aed", "inkling-small": "#7c3aed",
+             "ultramarine": "#1e40af", "ember": "#ea580c", "ergo": "#4d7c0f", "grok": "#b91c1c"}
 TOKEN_PARTS = [("input", "input", "#1d4ed8"), ("cache_read", "cache read", "#93c5fd"),
                ("output", "output", "#f59e0b"), ("reasoning", "reasoning", "#a855f7")]
 
@@ -786,12 +851,6 @@ def _cp_x(ctx):
     return CP_L + (math.log10(ctx) - 4) / 2 * (CP_W - CP_L - CP_R)
 
 
-def cp_n_dy(i):
-    """Vertical offset of a model's n label under its point: 4 slots, so the labels of
-    models sharing a bucket column do not sit on each other."""
-    return 13 + (i % 4) * 9
-
-
 def cp_series(curves):
     """The drawn series in order: (index, key, sorted bucket points). Shared with verify."""
     order = sorted(curves.items(), key=lambda kv: -max((r[4] or 0) for r in kv[1]))
@@ -829,10 +888,9 @@ def context_profile_svg(curves):
         for x, y, b, r in xy:
             bucket, n, cost, ctx, usd, _own, _crs, _note = r
             tip = html.escape(
-                f'{prov}/{model} · ctx {CP_BUCKETS[b]}: ${usd:.4f} implied input per MTok · n={n} messages · '
+                f'{prov}/{model} · ctx {CP_BUCKETS[b]}: ${usd:.4f} implied input per MTok · '
                 f'recorded cost ${cost:.2f} over {ctx / 1e6:.2f}M ctx tokens', quote=True)
             o.append(f'<circle class="pt" data-tip="{tip}" cx="{x:.1f}" cy="{y:.1f}" r="3.5" fill="{col}"/>')
-            o.append(f'<text class="cp-n" x="{x:.1f}" y="{y + cp_n_dy(i):.1f}" text-anchor="middle" fill="#6b7280" font-size="9">n={n}</text>')
         ends.append([xy[-1][1], xy[-1][0], lab, col, is_haiku])
     ends.sort(key=lambda e: e[0])   # end labels, de-overlapped vertically (min 13px apart)
     prev = -1e9
@@ -886,7 +944,7 @@ def context_profile_section(curves=None, conc=None, excluded=None, meta=None):
     for k in keys_all:
         cells = []
         for (bucket, n, cost, ctx, u, _o, _c, _note) in curves[k]:
-            cells.append(f'<td>{"n.v." if u is None else f"{u:.4f} (n={n})"}</td>')
+            cells.append(f'<td>{"n.v." if u is None else f"{u:.4f}"}</td>')
         rows.append(f'<tr><td>{html.escape(cp_label(k[0], k[1], curves[k][0][7]))}</td>' + "".join(cells) + '</tr>')
     head = "".join(f"<th>{html.escape(b)}</th>" for b in CP_BUCKETS)
     table = (f'<table class="matrix"><thead><tr><th>Provider/model</th>{head}</tr></thead>'
@@ -938,8 +996,7 @@ def context_profile_section(curves=None, conc=None, excluded=None, meta=None):
         'the owner formula without that removal is in the TSV (implied_incl_cachewrite_usd_per_mtok). '
         f'{html.escape(cp_snapshot_text(meta))} Regenerate with <code>evals/context-profile.py</code>.</p>',
         context_profile_svg(curves),
-        '<p class="note">Log-log. Dashed line = 100K. Small grey n = messages in the bucket: measurement confidence, not usage volume (offset per model so colliding labels stay legible). '
-        f'Buckets with fewer than {CP_BUCKET_MIN_N} messages are not drawn (n.v.). Hover a point for its exact values.</p>',
+        '<p class="note">Log-log. Dashed line = 100K. Buckets with too few recorded requests (fewer than 30) are not drawn (n.v.). Hover a point for its exact values.</p>',
         f'<p class="note">{html.escape(cp_footnote(excluded))}</p>',
         (f'<p class="note">{adm_text}</p>' if admitted else ""),
         table,
@@ -1016,7 +1073,7 @@ def build_and_write():
     blocks.append(ops_section_html())
     new = "\n".join(blocks)
 
-    src = patch_roster_ops(open(PATH).read())
+    src = order_roster(patch_roster_ops(open(PATH).read()))
     start = src.index('<section id="charts">')
     end = src.index('<section id="codes">')
     src = src[:start] + new + src[end:]

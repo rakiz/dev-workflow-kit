@@ -1,0 +1,3 @@
+- **Major:** `filter_excluded` appends to the mutable default argument `excluded=[]`, so repeated calls leak paths across invocations and return prior exclusions.
+- **Major:** `merge_manifest` can raise `KeyError` or `TypeError` when an existing or new manifest entry lacks `"mtime"` or is not a mapping. It may also lose manifest entries for absent or malformed existing data.
+- **Minor:** `copy_many` silently ignores every copy failure and still uses an undocumented batch API contract that gives no indication of which operations failed.

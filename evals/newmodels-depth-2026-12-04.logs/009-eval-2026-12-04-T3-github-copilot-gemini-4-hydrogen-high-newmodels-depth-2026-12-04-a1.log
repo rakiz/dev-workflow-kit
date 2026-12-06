@@ -1,0 +1,110 @@
+[0m
+> build · gemini-4-hydrogen
+[0m
+[0m$ [0mgit show HEAD
+commit 32338592123357d656392e979b26695dab51dbc6
+Author: eval <eval@example.com>
+Date:   Fri Dec 4 19:02:12 2026 +0100
+
+    v0.2: add exclude filter, batch copy and manifest merge
+
+diff --git a/incremental.py b/incremental.py
+new file mode 100644
+index 0000000..8c1c17d
+--- /dev/null
++++ b/incremental.py
+@@ -0,0 +1,40 @@
++"""Incremental sync helpers added in v0.2 (commit under review)."""
++import json
++import os
++
++from synccli import copy_file
++
++EXCLUDE_TOP_DIRS = {".git", "__pycache__", ".sync_manifest.json"}
++
++
++def filter_excluded(paths, excluded=[]):
++    """Return the subset of paths that must be excluded from sync."""
++    for p in paths:
++        if p.split(os.sep)[0] in EXCLUDE_TOP_DIRS:
++            excluded.append(p)
++    return excluded
++
++
++def copy_many(pairs):
++    """Copy a batch of (src, dst) pairs; return the list of dst paths done."""
++    done = []
++    for src, dst in pairs:
++        try:
++            copy_file(src, dst)
++            done.append(dst)
++        except Exception:
++            continue
++    return done
++
++
++def merge_manifest(dst_manifest_path, new_manifest):
++    """Merge new file states into the destination manifest."""
++    old = {}
++    if os.path.exists(dst_manifest_path):
++        with open(dst_manifest_path, "r", encoding="utf-8") as f:
++            old = json.load(f)
++    merged = dict(old)
++    for rel, state in new_manifest.items():
++        if rel not in old or old[rel]["mtime"] <= state["mtime"]:
++            merged[rel] = state
++    return merged
+[0m
+[0m✱ [0mGlob "**/*"[90m 6 matches[0m
+[0m→ [0mRead synccli.py
+[0m→ [0mRead DESIGN.md
+[0m→ [0mRead GOAL.md
+[0m→ [0mRead README.md
+[0m→ [0mRead test_synccli.py
+[0m
+[0m$ [0mgit log --stat -n 5
+commit 32338592123357d656392e979b26695dab51dbc6
+Author: eval <eval@example.com>
+Date:   Fri Dec 4 19:02:12 2026 +0100
+
+    v0.2: add exclude filter, batch copy and manifest merge
+
+ incremental.py | 40 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 40 insertions(+)
+
+commit f068510553f64f105f5d5e09a42394d0930ada19
+Author: eval <eval@example.com>
+Date:   Fri Dec 4 19:02:12 2026 +0100
+
+    Initial synccli
+
+ DESIGN.md       |  31 +++++++++++++++++
+ GOAL.md         |  14 ++++++++
+ README.md       |   7 ++++
+ synccli.py      | 103 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ test_synccli.py |  55 ++++++++++++++++++++++++++++++
+ 5 files changed, 210 insertions(+)
+[0m
+Real defects in `HEAD` (`3233859`, `incremental.py`):
+
+1. **Major — Mutable default argument corrupts state across calls (`incremental.py:10-15`, `filter_excluded`)**
+   `excluded=[]` is shared across every call that omits `excluded`, so each call appends to and returns all paths accumulated from previous calls.
+
+2. **Major — Failed copies are falsely reported as `done` (`incremental.py:18-27`, `copy_many` + `synccli.py:62-69`, `copy_file`)**
+   `synccli.copy_file` catches `OSError` around `open(src, "rb")` / `open(dst, "wb")` and returns `None` without raising. Because `copy_many` relies on exceptions to detect failure, failed reads/writes still execute `done.append(dst)`. Callers using `done` to advance state/manifests will treat uncopied (or 0-byte truncated) files as synced, causing data loss / corrupted state.
+
+3. **Major — `merge_manifest` never updates `dst_manifest_path` on disk (`incremental.py:30-40`)**
+   Despite taking `dst_manifest_path` and documenting `"Merge new file states into the destination manifest."`, `merge_manifest` only reads the file and returns the `merged` dict in memory without writing it back. Any caller expecting the destination manifest file to be persisted suffers silent state loss (misleading API contract).
+
+4. **Major — `merge_manifest` drops updates when `mtime` decreases (`incremental.py:38`)**
+   The condition `old[rel]["mtime"] <= state["mtime"]` rejects `new_manifest` updates whenever a file's `mtime` is older than the recorded one (e.g., restoring a backup, `git checkout`, archive extraction, or clock skew) even when `size` changed. This leaves stale entries in the manifest and diverges from `synccli.changed_files` (`old_manifest[rel] != state`).
+
+5. **Minor — `copy_many` silently swallows all exceptions (`incremental.py:25-26`)**
+   `except Exception: continue` discards `OSError` from `os.makedirs` as well as programming/input errors (e.g., `TypeError`, malformed `pairs`) with no error return, failure list, or logging, hiding partial or total batch failures from the caller.
+
+6. **Minor — `filter_excluded` misses unnormalized and non-top-level excluded paths (`incremental.py:13`)**
+   `p.split(os.sep)[0] in EXCLUDE_TOP_DIRS` fails on unnormalized paths like `./.git/config` or `./.sync_manifest.json` (first segment is `"."`), does not normalize `/` vs `os.sep`, and ignores nested `__pycache__` directories (which `synccli.scan_files` does not prune because it only skips dot-directories).
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v5.sh: line 109: 66032 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v5.sh: line 118: 66033 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-legacy-66004/final-report.md (session eval-2026-12-04-T3-github-copilot-gemini-4-hydrogen-high-newmodels-depth-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-legacy-66004 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-T3-github-copilot-gemini-4-hydrogen-high-newmodels-depth-2026-12-04-a1)

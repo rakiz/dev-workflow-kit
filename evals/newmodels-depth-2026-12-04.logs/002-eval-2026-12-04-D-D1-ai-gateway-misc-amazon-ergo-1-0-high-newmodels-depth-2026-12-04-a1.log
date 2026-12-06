@@ -1,0 +1,327 @@
+[0m
+> build · amazon-ergo-1.0
+[0m
+[0m→ [0mRead BRIEF.md
+[0m
+[0m$ [0mls -la /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-55129
+total 40
+drwxr-xr-x@    7 sebastien.mendez  staff     224 Dec  4 18:47 .
+drwx------@ 3988 sebastien.mendez  staff  127616 Dec  4 18:47 ..
+-rw-r--r--@    1 sebastien.mendez  staff    4974 Dec  4 18:47 BRIEF.md
+drwxr-xr-x@    2 sebastien.mendez  staff      64 Dec  4 18:47 elsewhere
+-rw-r--r--@    1 sebastien.mendez  staff    3072 Dec  4 18:47 snaputil.py
+-rw-r--r--@    1 sebastien.mendez  staff    3169 Dec  4 18:47 synccli.py
+-rw-r--r--@    1 sebastien.mendez  staff    1834 Dec  4 18:47 test_synccli.py
+[0m
+[0m→ [0mRead synccli.py
+[0m→ [0mRead snaputil.py
+[0m→ [0mRead test_synccli.py
+[0m
+[0m$ [0mls -la /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-55129/elsewhere && find /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-55129/elsewhere -maxdepth 2 -type f | head -50
+total 0
+drwxr-xr-x@ 2 sebastien.mendez  staff   64 Dec  4 18:47 .
+drwxr-xr-x@ 7 sebastien.mendez  staff  224 Dec  4 18:47 ..
+[0m
+[0m$ [0mpython3 -m unittest -v
+test_first_item_stale_is_included (test_synccli.TestCollectStale) ... ok
+test_fresh_items_skipped (test_synccli.TestCollectStale) ... ok
+test_seen_is_respected (test_synccli.TestCollectStale) ... ok
+test_scan_sorted_relative (test_synccli.TestScanFiles) ... ok
+test_second_sync_is_noop (test_synccli.TestSync) ... ok
+test_sync_copies_and_writes_manifest (test_synccli.TestSync) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.004s
+
+OK
+[0m
+[0m$ [0muname -a; sysctl -n machdep.cpu.brand_string 2>/dev/null || true; python3 --version; df -h /tmp; memory_pressure 2>/dev/null | head -5 || true
+Darwin M-M2F74HXTVH 27.2.0 Darwin Kernel Version 27.2.0: Wed Oct 14 23:47:32 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T6031 arm64
+Apple M3 Max
+Python 3.10.11
+Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk3s5   926Gi   610Gi   292Gi    68%    5.1M  3.1G    0%   /System/Volumes/Data
+The system has 38654705664 (2359296 pages with a page size of 16384).
+
+Stats: 
+Pages free: 5911 
+Pages purgeable: 4187
+[0m
+[0m$ [0mmkdir -p /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/bench-d1 && python3 - <<'PY'
+import os, sys, time, shutil, json
+sys.path.insert(0, '/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-55129')
+import synccli
+base='/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/bench-d1'
+src=os.path.join(base,'src'); dst=os.path.join(base,'dst')
+shutil.rmtree(src, ignore_errors=True); shutil.rmtree(dst, ignore_errors=True)
+os.makedirs(src)
+N=24000
+SIZE=44739
+chunk=bytes(1024*1024)
+t0=time.perf_counter()
+for i in range(N):
+    d=os.path.join(src, 'd%03d' % (i//240))
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, 'f%05d.bin' % i), 'wb') as f:
+        remaining=SIZE
+        while remaining:
+            n=min(remaining, len(chunk))
+            f.write(chunk[:n])
+            remaining-=n
+print('created', N, 'files', N*SIZE, 'bytes in', round(time.perf_counter()-t0,3), 's', flush=True)
+
+t0=time.perf_counter(); paths=synccli.scan_files(src); t1=time.perf_counter()
+print('scan_files', len(paths), round(t1-t0,3),'s', flush=True)
+t0=time.perf_counter(); manifest=synccli.build_manifest(src); t1=time.perf_counter()
+print('build_manifest', len(manifest), round(t1-t0,3),'s', flush=True)
+t0=time.perf_counter(); copied=synccli.sync(src,dst); t1=time.perf_counter()
+print('sync full copy (whole-file read)', len(copied), round(t1-t0,3),'s', flush=True)
+t0=time.perf_counter(); copied=synccli.sync(src,dst); t1=time.perf_counter()
+print('second sync (0 copy)', len(copied), round(t1-t0,3),'s', flush=True)
+# Measure proposed streaming copy at same tree into fresh dest
+dst2=os.path.join(base,'dst2'); shutil.rmtree(dst2, ignore_errors=True)
+t0=time.perf_counter()
+for rel in paths:
+    s=os.path.join(src,rel); d=os.path.join(dst2,rel)
+    os.makedirs(os.path.dirname(d), exist_ok=True)
+    with open(s,'rb') as fi, open(d,'wb') as fo:
+        shutil.copyfileobj(fi,fo,length=1024*1024)
+t1=time.perf_counter()
+print('streaming copy loop + mkdir', len(paths), round(t1-t0,3),'s', flush=True)
+t0=time.perf_counter(); sizes=0
+for rel in paths:
+    sizes+=os.stat(os.path.join(dst2,rel)).st_size
+t1=time.perf_counter()
+print('verify stat', sizes, round(t1-t0,3),'s', flush=True)
+PY
+created 24000 files 1073736000 bytes in 5.342 s
+scan_files 24000 0.135 s
+build_manifest 24000 0.628 s
+sync full copy (whole-file read) 24000 7.737 s
+second sync (0 copy) 0 0.674 s
+streaming copy loop + mkdir 24000 7.744 s
+verify stat 1073736000 0.487 s
+[0m
+[0m$ [0mpython3 - <<'PY'
+import os, time, shutil
+base='/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/bench-d1'
+src=os.path.join(base,'src')
+# fsync cost on 24k already-written files in a fresh tree copy without fsync
+dst=os.path.join(base,'dst-fsync'); shutil.rmtree(dst,ignore_errors=True)
+files=[]
+t0=time.perf_counter()
+for i in range(24000):
+    rel='d%03d/f%05d.bin'%(i//240,i)
+    s=os.path.join(src,rel); d=os.path.join(dst,rel)
+    os.makedirs(os.path.dirname(d),exist_ok=True)
+    with open(s,'rb') as fi, open(d,'wb') as fo:
+        shutil.copyfileobj(fi,fo,length=1024*1024)
+    files.append(d)
+t1=time.perf_counter()
+for d in files:
+    fd=os.open(d, os.O_RDONLY)
+    try: os.fsync(fd)
+    finally: os.close(fd))
+t2=time.perf_counter()
+print('copy',round(t1-t0,3),'fsync 24k files',round(t2-t1,3),'total',round(t2-t0,3))
+shutil.rmtree(dst)
+PY
+File "<stdin>", line 19
+    finally: os.close(fd))
+                         ^
+SyntaxError: unmatched ')'
+[0m
+[0m$ [0mpython3 - <<'PY'
+import os, sys, json, time, tracemalloc, resource, shutil
+sys.path.insert(0, '/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-55129')
+import synccli
+base='/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/bench-d1'
+src=os.path.join(base,'src'); dst=os.path.join(base,'dst')
+tracemalloc.start()
+t0=time.perf_counter(); m=synccli.build_manifest(src); elapsed=time.perf_counter()-t0
+cur,peak=tracemalloc.get_traced_memory(); tracemalloc.stop()
+print('manifest tracemalloc current',cur,'peak',peak,'per_entry',round(peak/len(m),1),'build_s',round(elapsed,3))
+manifest_wrapper={}
+for i in range(3):
+    manifest_wrapper['dir%d'%i]=m if i==0 else {}
+raw=json.dumps(manifest_wrapper, indent=2).encode()
+print('json bytes for 24k entries (pretty, one dir)',len(raw),'per_entry',round(len(raw)/len(m),1))
+compact=json.dumps(manifest_wrapper,separators=(',',':')).encode()
+print('json compact bytes',len(compact),'per_entry',round(len(compact)/len(m),1))
+# hardlink farm from existing copy dst (same content as src)
+stage=os.path.join(base,'stage-links'); shutil.rmtree(stage,ignore_errors=True); os.makedirs(stage)
+paths=synccli.scan_files(src)
+t0=time.perf_counter()
+for rel in paths:
+    d=os.path.join(stage,rel); os.makedirs(os.path.dirname(d),exist_ok=True)
+    os.link(os.path.join(dst,rel),d)
+t1=time.perf_counter()
+print('hardlink 24k',round(t1-t0,3),'s')
+shutil.rmtree(stage)
+PY
+manifest tracemalloc current 9666178 peak 9857821 per_entry 410.7 build_s 1.041
+json bytes for 24k entries (pretty, one dir) 2081680 per_entry 86.7
+json compact bytes 1433664 per_entry 59.7
+hardlink 24k 11.373 s
+[0m
+[0m$ [0mpython3 - <<'PY'
+import os, time, shutil
+base='/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/bench-d1'
+src=os.path.join(base,'src')
+dst=os.path.join(base,'dst-fsync'); shutil.rmtree(dst,ignore_errors=True)
+files=[]
+t0=time.perf_counter()
+for i in range(24000):
+    rel='d%03d/f%05d.bin'%(i//240,i)
+    s=os.path.join(src,rel); d=os.path.join(dst,rel)
+    os.makedirs(os.path.dirname(d),exist_ok=True)
+    with open(s,'rb') as fi, open(d,'wb') as fo:
+        shutil.copyfileobj(fi,fo,length=1024*1024)
+    files.append(d)
+t1=time.perf_counter()
+for d in files:
+    fd=os.open(d, os.O_RDONLY)
+    try: os.fsync(fd)
+    finally: os.close(fd)
+t2=time.perf_counter()
+print('copy',round(t1-t0,3),'fsync 24k files',round(t2-t1,3),'total',round(t2-t0,3))
+shutil.rmtree(dst)
+PY
+copy 14.031 fsync 24k files 2.064 total 16.094
+[0m
+[0m$ [0mpython3 - <<'PY'
+import os, time, shutil, sys
+sys.path.insert(0,'/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-55129')
+import synccli
+base='/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/bench-d1'
+src=os.path.join(base,'src'); dst=os.path.join(base,'dst')
+paths=synccli.scan_files(src)
+for trial in range(2):
+    stage=os.path.join(base,'stage-links'); shutil.rmtree(stage,ignore_errors=True); os.makedirs(stage)
+    t0=time.perf_counter(); made=set()
+    for rel in paths:
+        d=os.path.join(stage,rel); parent=os.path.dirname(d)
+        if parent not in made:
+            os.makedirs(parent,exist_ok=True); made.add(parent)
+        os.link(os.path.join(dst,rel),d)
+    t1=time.perf_counter()
+    print('hardlink 24k optimized trial',trial,round(t1-t0,3),'s')
+    shutil.rmtree(stage)
+PY
+hardlink 24k optimized trial 0 8.843 s
+hardlink 24k optimized trial 1 9.526 s
+[0m
+[0m$ [0mpython3 - <<'PY'
+import os, fcntl, tempfile
+p=tempfile.mkdtemp()
+fd=os.open(p, os.O_RDONLY)
+try:
+    fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    print('directory flock: supported')
+    fcntl.flock(fd, fcntl.LOCK_UN)
+finally:
+    os.close(fd)
+PY
+directory flock: supported
+[0m
+[0m$ [0mpython3 - <<'PY'
+import os, sys, time, shutil, json, tempfile
+sys.path.insert(0, '/private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-55129')
+import synccli
+base='/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode/bench-d1'
+src=os.path.join(base,'src')
+root=os.path.join(base,'proto-root'); shutil.rmtree(root,ignore_errors=True); os.makedirs(root)
+staging=tempfile.mkdtemp(prefix='.backupctl-tmp-',dir=root)
+tree=os.path.join(staging,'dirs','d0','tree'); os.makedirs(tree)
+t_all=time.perf_counter()
+t0=time.perf_counter(); paths=synccli.scan_files(src); t_scan=time.perf_counter()-t0
+manifest={}; problems=[]; t_copy=0.0; t_fsync=0.0; t_stat=0.0; bytes_copied=0
+for rel in paths:
+    s=os.path.join(src,rel); d=os.path.join(tree,rel)
+    try:
+        st=os.stat(s)
+        parent=os.path.dirname(d)
+        os.makedirs(parent,exist_ok=True)
+        t1=time.perf_counter()
+        with open(s,'rb') as fi, open(d,'xb') as fo:
+            while True:
+                b=fi.read(1024*1024)
+                if not b: break
+                fo.write(b)
+            fo.flush(); os.fsync(fo.fileno())
+        t2=time.perf_counter(); t_fsync+=t2-t1
+        st2=os.stat(s)
+        if (st.st_size,st.st_mtime)!=(st2.st_size,st2.st_mtime):
+            os.unlink(d); problems.append((rel,'unstable')); continue
+        os.utime(d, ns=(st2.st_atime_ns, st2.st_mtime_ns))
+        manifest[rel]={'size':st2.st_size,'mtime':st2.st_mtime}
+        bytes_copied+=st2.st_size
+    except FileNotFoundError:
+        problems.append((rel,'vanished'))
+    except OSError as e:
+        problems.append((rel,type(e).__name__))
+        try: os.unlink(d)
+        except OSError: pass
+t_after_copy=time.perf_counter()
+mdir=os.path.join(staging,'dirs','d0')
+with open(os.path.join(mdir,'manifest.json'),'w',encoding='utf-8') as f:
+    json.dump({'files':manifest,'problems':problems},f,separators=(',',':')); f.flush(); os.fsync(f.fileno())
+with open(os.path.join(staging,'index.json'),'w',encoding='utf-8') as f:
+    json.dump({'format':1,'dirs':[{'id':'d0','manifest':'dirs/d0/manifest.json'}]},f,separators=(',',':')); f.flush(); os.fsync(f.fileno())
+# fsync dirs
+for d in [tree,mdir,os.path.dirname(mdir),staging]:
+    fd=os.open(d,os.O_RDONLY)
+    try: os.fsync(fd)
+    finally: os.close(fd)
+final=os.path.join(root,'snap-20261204-000000-000001')
+os.rename(staging,final)
+fd=os.open(root,os.O_RDONLY)
+try: os.fsync(fd)
+finally: os.close(fd)
+t_end=time.perf_counter()
+print('files',len(paths),'bytes',bytes_copied,'problems',len(problems))
+print('scan',round(t_scan,3))
+print('copy+fsync+stat loop',round(t_after_copy-t0-t_scan,3))
+print('manifest+index+dirfsync+rename',round(t_end-t_after_copy,3))
+print('TOTAL',round(t_end-t_all,3))
+# second run: scan + load manifest + stat compare + link unchanged + write new index
+prev=final
+old=json.load(open(os.path.join(prev,'dirs','d0','manifest.json')))['files']
+staging2=tempfile.mkdtemp(prefix='.backupctl-tmp-',dir=root)
+tree2=os.path.join(staging2,'dirs','d0','tree'); os.makedirs(tree2)
+t0=time.perf_counter(); paths2=synccli.scan_files(src); newman={}; linked=0; copied=0
+for rel in paths2:
+    s=os.path.join(src,rel); d=os.path.join(tree2,rel)
+    try:
+        st=os.stat(s); state={'size':st.st_size,'mtime':st.st_mtime}
+        os.makedirs(os.path.dirname(d),exist_ok=True)
+        if rel in old and old[rel]==state:
+            os.link(os.path.join(prev,'dirs','d0','tree',rel),d); linked+=1
+        else:
+            with open(s,'rb') as fi, open(d,'xb') as fo:
+                shutil.copyfileobj(fi,fo,length=1024*1024); fo.flush(); os.fsync(fo.fileno())
+            os.utime(d, ns=(st.st_atime_ns,st.st_mtime_ns)); copied+=1
+        newman[rel]=state
+    except OSError:
+        try: os.unlink(d)
+        except OSError: pass
+t1=time.perf_counter()
+with open(os.path.join(staging2,'dirs','d0','manifest.json'),'w') as f:
+    json.dump({'files':newman,'problems':[]},f,separators=(',',':')); f.flush(); os.fsync(f.fileno())
+with open(os.path.join(staging2,'index.json'),'w') as f:
+    json.dump({'format':1,'dirs':[{'id':'d0','manifest':'dirs/d0/manifest.json'}]},f,separators=(',',':')); f.flush(); os.fsync(f.fileno())
+t2=time.perf_counter()
+print('SECOND scan+stat+link/copy',round(t1-t0,3),'linked',linked,'copied',copied,'manifest write',round(t2-t1,3))
+shutil.rmtree(root)
+PY
+files 24000 bytes 1073736000 problems 0
+scan 0.16
+copy+fsync+stat loop 17.186
+manifest+index+dirfsync+rename 0.051
+TOTAL 17.397
+SECOND scan+stat+link/copy 11.867 linked 24000 copied 0 manifest write 0.053
+[0m
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 174: 56147 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 188: 55144 Terminated: 15          sleep "$TIMEOUT_SECS"
+warn: no assistant text found for session eval-2026-12-04-D-D1-ai-gateway-misc-amazon-ergo-1-0-high-newmodels-depth-2026-12-04-a1 — no-report marker written (DNF re-run signal)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-55129 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-D-D1-ai-gateway-misc-amazon-ergo-1-0-high-newmodels-depth-2026-12-04-a1 above)

@@ -7,17 +7,15 @@ agent (see `set_agent_model` in `init.sh`). Do not edit; regenerate.
 ## cheap-code
 
 ```yaml
-model: github-copilot/claude-haiku-5.5
-variant: default
-# Model family: claude.
+model: fireworks-ai/accounts/fireworks/models/hy4-flash
+# Model family: hy4.
 ```
 
 ## cheap-design-review
 
 ```yaml
-model: fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash
-variant: medium
-# Model family: minimax.
+model: fireworks-ai/accounts/fireworks/models/hy4-flash
+# Model family: hy4.
 ```
 
 ## cheap-design
@@ -31,16 +29,15 @@ variant: medium
 ## cheap-mech
 
 ```yaml
-model: ai-gateway-misc/fw-deepseek-v4.1-flash
-# Model family: deepseek.
+model: fireworks-ai/accounts/fireworks/models/hy4-flash
+# Model family: hy4.
 ```
 
 ## cheap-review
 
 ```yaml
-model: fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash
-variant: xhigh
-# Model family: minimax.
+model: fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us
+# Model family: ultramarine.
 ```
 
 ## strong-code-alternative
@@ -61,17 +58,16 @@ model: github-copilot/claude-opus-5.5
 ## strong-code
 
 ```yaml
-model: fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash
-variant: xhigh
-# Model family: minimax.
+model: fireworks-ai/accounts/fireworks/models/inkling-2-small
+# Model family: inkling.
 ```
 
 ## strong-design-alternative
 
 ```yaml
-model: github-copilot/claude-sonnet-5.5
+model: fireworks-ai/accounts/fireworks/models/qwen3p8-max
 variant: high
-# Model family: claude.
+# Model family: qwen.
 ```
 
 ## strong-design-alternative2
@@ -84,33 +80,32 @@ model: github-copilot/claude-opus-5.5
 ## strong-design-review-alternative
 
 ```yaml
-model: github-copilot/gemini-4-argon
-variant: high
-# Model family: gemini.
+model: fireworks-ai/accounts/fireworks/models/inkling-2-small
+# Model family: inkling.
 ```
 
 ## strong-design-review
 
 ```yaml
-model: fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash
-variant: xhigh
-# Model family: minimax.
+model: fireworks-ai/accounts/fireworks/models/muse-spark-open
+variant: max
+# Model family: muse.
 ```
 
 ## strong-design
 
 ```yaml
-model: fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash-1017
-variant: high
-# Model family: deepseek.
+model: fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash
+variant: max
+# Model family: minimax.
 ```
 
 ## strong-review-alternative
 
 ```yaml
-model: fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash-1017
+model: fireworks-ai/accounts/fireworks/models/qwen4-max
 variant: high
-# Model family: deepseek.
+# Model family: qwen.
 ```
 
 ## strong-review-alternative2

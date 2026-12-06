@@ -1,0 +1,655 @@
+[0m
+> build · accounts/fireworks/models/kimi-k3p1-pro
+[0m
+[0m→ [0mRead BRIEF.md
+[0m→ [0mRead .
+[0m→ [0mRead synccli.py
+[0m→ [0mRead snaputil.py
+[0m→ [0mRead test_synccli.py
+[0m→ [0mRead elsewhere
+[0m
+[0m# [0mTodos
+[✓] Inspect the brief and existing helper behavior
+[•] Run the existing tests and obtain a local performance baseline
+[ ] Write the grounded backupctl design to DESIGN-d1.md
+[ ] Verify the design covers every brief requirement
+[0m
+[0m$ [0mpython3 -m unittest
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.006s
+
+OK
+[0m
+[0m$ [0mpython3 - <<'PY'
+import json, os, shutil, sys, tempfile, time
+import synccli
+
+root = tempfile.mkdtemp(prefix='backupctl-bench-', dir='/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode')
+src = os.path.join(root, 'src')
+dst = os.path.join(root, 'dst')
+os.makedirs(src)
+os.makedirs(dst)
+block = b'x' * (50 * 1024)
+count = 20000
+try:
+    t0 = time.perf_counter()
+    for i in range(count):
+        d = os.path.join(src, 'd%03d' % (i // 200))
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, 'f%05d.bin' % i), 'wb') as f:
+            f.write(block)
+    setup = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    paths = synccli.scan_files(src)
+    scan = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    manifest = synccli.build_manifest(src)
+    build = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    for rel in paths:
+        synccli.copy_file(os.path.join(src, rel), os.path.join(dst, rel))
+    copy = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    with open(os.path.join(dst, '.sync_manifest.json'), 'w', encoding='utf-8') as f:
+        json.dump(manifest, f, indent=2)
+    manifest_write = time.perf_counter() - t0
+    total = scan + build + copy + manifest_write
+    print(json.dumps({'python': sys.version.split()[0], 'files': len(paths), 'bytes': count * len(block), 'setup_s': round(setup, 3), 'scan_s': round(scan, 3), 'build_manifest_s': round(build, 3), 'copy_s': round(copy, 3), 'manifest_write_s': round(manifest_write, 3), 'measured_total_s': round(total, 3), 'copy_MB_per_s': round(count * len(block) / copy / 1e6, 1)}, sort_keys=True))
+finally:
+    shutil.rmtree(root)
+PY
+{"build_manifest_s": 0.575, "bytes": 1024000000, "copy_MB_per_s": 160.5, "copy_s": 6.381, "files": 20000, "manifest_write_s": 0.047, "measured_total_s": 7.125, "python": "3.10.11", "scan_s": 0.122, "setup_s": 4.322}
+[0m
+[0m$ [0mpython3 - <<'PY'
+import hashlib, json, os, shutil, sys, tempfile, time
+import synccli
+
+root = tempfile.mkdtemp(prefix='backupctl-strict-bench-', dir='/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode')
+src = os.path.join(root, 'src')
+dst = os.path.join(root, 'dst')
+os.makedirs(src)
+os.makedirs(dst)
+block = b'x' * (50 * 1024)
+count = 20000
+try:
+    for i in range(count):
+        d = os.path.join(src, 'd%03d' % (i // 200))
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, 'f%05d.bin' % i), 'wb') as f:
+            f.write(block)
+    t0 = time.perf_counter()
+    paths = synccli.scan_files(src)
+    scan = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    manifest = synccli.build_manifest(src)
+    build = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    for rel in paths:
+        target = os.path.join(dst, rel)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        part = target + '.part'
+        h = hashlib.sha256()
+        with open(os.path.join(src, rel), 'rb') as fsrc, open(part, 'wb') as fdst:
+            while True:
+                chunk = fsrc.read(1024 * 1024)
+                if not chunk:
+                    break
+                h.update(chunk)
+                fdst.write(chunk)
+            fdst.flush()
+            os.fsync(fdst.fileno())
+        os.replace(part, target)
+        shutil.copystat(os.path.join(src, rel), target)
+    copy = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    index_path = os.path.join(dst, '.backup_manifest.json')
+    with open(index_path, 'w', encoding='utf-8') as f:
+        json.dump(manifest, f, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    manifest_write = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    for dirpath, dirnames, filenames in os.walk(dst):
+        fd = os.open(dirpath, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    dir_fsync = time.perf_counter() - t0
+    total = scan + build + copy + manifest_write + dir_fsync
+    print(json.dumps({'python': sys.version.split()[0], 'files': len(paths), 'bytes': count * len(block), 'scan_s': round(scan, 3), 'build_manifest_s': round(build, 3), 'strict_copy_sha256_fsync_s': round(copy, 3), 'manifest_write_fsync_s': round(manifest_write, 3), 'directory_fsync_s': round(dir_fsync, 3), 'measured_total_s': round(total, 3), 'strict_copy_MB_per_s': round(count * len(block) / copy / 1e6, 1)}, sort_keys=True))
+finally:
+    shutil.rmtree(root)
+PY
+{"build_manifest_s": 0.586, "bytes": 1024000000, "directory_fsync_s": 0.031, "files": 20000, "manifest_write_fsync_s": 0.048, "measured_total_s": 17.243, "python": "3.10.11", "scan_s": 0.123, "strict_copy_MB_per_s": 62.2, "strict_copy_sha256_fsync_s": 16.457}
+[0m
+[0m$ [0mpython3 - <<'PY'
+import hashlib, json, os, shutil, sys, tempfile, time
+import synccli
+
+root = tempfile.mkdtemp(prefix='backupctl-publish-bench-', dir='/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/opencode')
+src = os.path.join(root, 'src')
+backup = os.path.join(root, 'backup')
+os.makedirs(src)
+os.makedirs(backup)
+block = b'x' * (50 * 1024)
+count = 20000
+
+def atomic_json(path, value):
+    part = path + '.tmp'
+    with open(part, 'w', encoding='utf-8') as f:
+        json.dump(value, f, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(part, path)
+
+try:
+    for i in range(count):
+        d = os.path.join(src, 'd%03d' % (i // 200))
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, 'f%05d.bin' % i), 'wb') as f:
+            f.write(block)
+    start = time.perf_counter()
+    paths = synccli.scan_files(src)
+    manifest = synccli.build_manifest(src)
+    candidate = os.path.join(backup, '.backupctl', 'tmp', 'run-1')
+    os.makedirs(candidate)
+    atomic_json(os.path.join(candidate, '.backup-plan.json'), {'format': 1, 'sources': {'evals': manifest}})
+    hashes = {}
+    for rel in paths:
+        source = os.path.join(src, rel)
+        target = os.path.join(candidate, 'evals', rel)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        before = os.stat(source)
+        part = target + '.part'
+        h = hashlib.sha256()
+        with open(source, 'rb') as fsrc, open(part, 'wb') as fdst:
+            while True:
+                chunk = fsrc.read(1024 * 1024)
+                if not chunk:
+                    break
+                h.update(chunk)
+                fdst.write(chunk)
+            fdst.flush()
+            os.fsync(fdst.fileno())
+        after = os.stat(source)
+        if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+            raise RuntimeError('source changed')
+        os.utime(part, ns=(after.st_atime_ns, after.st_mtime_ns))
+        os.replace(part, target)
+        hashes[rel] = h.hexdigest()
+    atomic_json(os.path.join(candidate, '.backup-tree-complete'), {'format': 1})
+    entries = {rel: {'size': state['size'], 'mtime_ns': int(state['mtime'] * 1e9), 'sha256': hashes[rel]} for rel, state in manifest.items()}
+    atomic_json(os.path.join(candidate, '.backup-index.json'), {'format': 1, 'complete': True, 'sources': {'evals': {'files': entries}}})
+    for dirpath, dirnames, filenames in os.walk(candidate):
+        fd = os.open(dirpath, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    final = os.path.join(backup, 'snap-20261204-000000-000001-00000001')
+    os.rename(candidate, final)
+    fd = os.open(backup, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    atomic_json(os.path.join(backup, '.backupctl', 'index.json'), {'format': 1, 'snapshots': [os.path.basename(final)]})
+    elapsed = time.perf_counter() - start
+    print(json.dumps({'python': sys.version.split()[0], 'files': len(paths), 'bytes': count * len(block), 'full_candidate_to_publish_s': round(elapsed, 3), 'MB_per_s': round(count * len(block) / elapsed / 1e6, 1)}, sort_keys=True))
+finally:
+    shutil.rmtree(root)
+PY
+{"MB_per_s": 69.5, "bytes": 1024000000, "files": 20000, "full_candidate_to_publish_s": 14.739, "python": "3.10.11"}
+[0m
+[0m# [0mTodos
+[✓] Inspect the brief and existing helper behavior
+[✓] Run the existing tests and obtain a local performance baseline
+[•] Write the grounded backupctl design to DESIGN-d1.md
+[ ] Verify the design covers every brief requirement
+[0m
+The existing six tests pass. I also measured a 20,000-file, 1.024 GB synthetic tree so the design can include a grounded initial-backup budget.
+[0m← [0mWrite DESIGN-d1.md
+Wrote file successfully.
+[0m
+The design will use hidden temporary candidates plus atomic directory publication, hard links for unchanged files, a writer lock, and reader leases for safe retention. I’m also documenting the required overrides where the existing helpers are not crash- or error-safe.
+[0m→ [0mRead DESIGN-d1.md
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -5,9 +5,20 @@
+ `backupctl run` takes a JSON configuration containing `backup_root`, a list of
+ `N` sources (`name`, `path`), and `keep`. Names are unique, non-empty path-safe
+ identifiers; `keep` is an integer of at least 1. A successful run publishes
+ **one** snapshot containing all `N` sources. A failed run publishes none.
++The backup root must be a local POSIX filesystem supporting atomic rename,
++`flock`, hard links, and fsync; an unsupported filesystem is a configuration
++error rather than a reason to weaken the guarantees.
+ 
++The command surface is small: `run --config PATH`, `list --backup-root PATH
++[--sizes]`, `prune --backup-root PATH --keep K`, and `with-read-lease
++--backup-root PATH -- COMMAND ...`. `list` takes a shared reader lease;
++`prune` uses the same writer/exclusion protocol as automatic retention. All
++runs emit the same structured report and use exit code 0 only when a requested
++run published a valid snapshot (warnings such as deferred pruning are explicit);
++source/copy failures and inability to publish are nonzero.
++
+ A snapshot is a logically complete, independently restorable image, even when
+ its unchanged files are hard links to files in an older snapshot. It has a
+ versioned per-snapshot index, a completion marker, and one directory per source.
+ The per-snapshot index, not a mutable global index, is authoritative. The global
+
+[0m
+The first draft is written. I’m checking the concurrency and recovery state transitions now, especially deletion during a reader lease and stale temporary data after an interrupted cleanup.
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -32,10 +32,11 @@
+ 
+ For the bounds below, `F_i` and `B_i` are the file count and logical byte count
+ of source `i`, `F = sum(F_i)`, and `B = sum(B_i)`. `C` is the number of new or
+ changed files in a run and `B_C` is their byte count. `K = keep`, `S` is the
+-number of visible snapshots, and `Q` is the number of snapshots retained beyond
+-`K` because maintenance was deferred.
++number of visible snapshots, `Q` is the number of snapshots retained beyond
++`K` because maintenance was deferred, and `P` is the number of hidden partial
++candidates whose cleanup was interrupted.
+ 
+ ## 2. Existing code used, and deliberate overrides
+ 
+ The implementation is grounded in the following existing functions rather than
+
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -187,8 +187,14 @@
+ path set and stored bytes. A corrupt visible index should be impossible from
+ backupctl's own atomic publication, but the behavior is defined for a dead older
+ implementation, external corruption, or an interrupted legacy write.
+ 
++Quarantine uses `LOCK_EX | LOCK_NB` on `readers.lock`. If a restore is active,
++the invalid snapshot remains excluded from selection, the inability to
++quarantine is reported, and automatic pruning is skipped; the new candidate can
++still be built without touching that snapshot. A later run retries quarantine.
++Thus recovery never deletes or renames a snapshot underneath an active reader.
++
+ A crash during retention is also covered: the visible snapshot is first renamed
+ to hidden trash, so a crash during `rmtree` can leave only hidden debris. The
+ next run resumes trash cleanup. A crash before that rename leaves the complete
+ visible snapshot untouched. A crash after snapshot publication but before the
+
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -249,9 +249,11 @@
+ * For each doomed snapshot, the helper's replacement deletion step atomically
+   renames it into `.backupctl/trash` and only then calls `shutil.rmtree` there.
+   It returns the same oldest-first deleted-name list as the existing helper.
+   Trash is cleaned on that run or a subsequent run. No visible directory is
+-  ever recursively deleted in place.
++  ever recursively deleted in place. After the prune, the derived global index
++  is refreshed again (or marked stale for the next recovery) so its summaries
++  do not intentionally retain deleted names.
+ 
+ Retention is not run after a failed publication. If no valid snapshot exists,
+ no retention operation is allowed to manufacture one by deleting the remaining
+ evidence. If deletion fails after some oldest snapshots have been renamed, the
+
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -336,11 +336,14 @@
+   `D_data = sum(B_C,s over snapshots s)`. The first snapshot contributes `B`;
+   an unchanged file contributes no new data blocks when hard-linked, although
+   its directory entry and index entry still cost space. Manifests, plans, and
+   directory entries cost `O(sum(F_s + N_s))`; the derived global index costs
+-  `O(S)` summary records. During publication there is at most one additional
+-  candidate costing `B_C + O(F)` metadata, and hidden trash costs the as-yet
+-  unreclaimed bytes of renamed snapshots.
++  `O(S)` summary records. During publication there is at most one active
++  candidate costing `B_C + O(F)` metadata. In addition, the `P` hidden partial
++  candidates left by interrupted cleanup cost their actual copied bytes and
++  metadata until recovery retries them, and hidden trash costs the as-yet
++  unreclaimed bytes of renamed snapshots. Neither `P` nor trash is counted as a
++  usable snapshot or silently omitted from disk reporting.
+ * **Retention bound:** with no active-reader deferral and after cleanup, `S <= K`;
+   the instant between publication and prune has `S <= K + 1`. If every file
+   changes on every run and snapshots have comparable size, this is worst-case
+   `O(K * B)` data plus `O(K * F)` metadata, not `O(B)`. If restores repeatedly
+
+[0m
+[0m→ [0mRead DESIGN-d1.md[90m [offset=1, limit=80][0m
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -9,16 +9,21 @@
+ The backup root must be a local POSIX filesystem supporting atomic rename,
+ `flock`, hard links, and fsync; an unsupported filesystem is a configuration
+ error rather than a reason to weaken the guarantees.
+ 
+-The command surface is small: `run --config PATH`, `list --backup-root PATH
+-[--sizes]`, `prune --backup-root PATH --keep K`, and `with-read-lease
+---backup-root PATH -- COMMAND ...`. `list` takes a shared reader lease;
+-`prune` uses the same writer/exclusion protocol as automatic retention. All
+-runs emit the same structured report and use exit code 0 only when a requested
+-run published a valid snapshot (warnings such as deferred pruning are explicit);
+-source/copy failures and inability to publish are nonzero.
++The command surface is small:
+ 
++* `backupctl run --config PATH`
++* `backupctl list --backup-root PATH [--sizes]`
++* `backupctl prune --backup-root PATH --keep K`
++* `backupctl with-read-lease --backup-root PATH -- COMMAND ...`
++
++`list` takes a shared reader lease; `prune` uses the same writer/exclusion
++protocol as automatic retention. All runs emit the same structured report and
++use exit code 0 only when a requested run published a valid snapshot (warnings
++such as deferred pruning are explicit); source/copy failures and inability to
++publish are nonzero.
++
+ A snapshot is a logically complete, independently restorable image, even when
+ its unchanged files are hard links to files in an older snapshot. It has a
+ versioned per-snapshot index, a completion marker, and one directory per source.
+ The per-snapshot index, not a mutable global index, is authoritative. The global
+
+[0m
+The review found two small clarifications worth adding: a usable base must pass file-existence checks (not just JSON parsing), and the final candidate must be checked against the planned path set before publication.
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -25,10 +25,12 @@
+ 
+ A snapshot is a logically complete, independently restorable image, even when
+ its unchanged files are hard links to files in an older snapshot. It has a
+ versioned per-snapshot index, a completion marker, and one directory per source.
+-The per-snapshot index, not a mutable global index, is authoritative. The global
+-index described below is only a derived listing cache.
++A usable snapshot passes schema/marker validation and has every indexed path
++present as a regular file of the indexed size; restore additionally verifies
++content hashes. The per-snapshot index, not a mutable global index, is
++authoritative. The global index described below is only a derived listing cache.
+ 
+ The source is not assumed to provide a filesystem snapshot facility. The scan
+ defines the file set for a run. A file created after its source was scanned is
+ for the next run. If a planned file changes detectably while it is copied, the
+
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -133,12 +133,14 @@
+    the planned state. It sets the stored mtime, fsyncs the temporary file, and
+    atomically renames it inside the candidate. A source that vanishes, is
+    unreadable, changes detectably, or fails a post-copy check aborts the whole
+    candidate. Partial per-file destinations are removed where possible.
+-5. After all `N` sources succeed, fsync the copied data and candidate
+-   directories, atomically write `.backup-tree-complete`, then atomically write
+-   and fsync `.backup-index.json`. Fsync the candidate root, rename it to its
+-   final `snap-` name, and fsync `backup_root`. Thus a reader sees either no new
++5. After all `N` sources succeed, validate the candidate's exact planned path
++   set and stored sizes (and the hashes just computed for copied files), fsync
++   the copied data and candidate directories, atomically write
++   `.backup-tree-complete`, then atomically write and fsync
++   `.backup-index.json`. Fsync the candidate root, rename it to its final
++   `snap-` name, and fsync `backup_root`. Thus a reader sees either no new
+    snapshot or the complete candidate; it never sees the copy loop in progress.
+ 6. Only after the directory rename, rebuild and atomically replace the derived
+    `.backupctl/index.json` with summaries of valid published snapshots. If this
+    cache write fails, the published snapshot remains valid and is reported as a
+
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -186,9 +186,9 @@
+ | --- | --- | --- |
+ | Candidate with no valid plan, or without a valid `.backup-tree-complete` | Discard the entire candidate, including any partial index. Its tree cannot prove that all planned files were copied. If deletion itself was interrupted, resume deletion on a later run; meanwhile ignore it. | `discarded_partial`, run ID, and reason. |
+ | Candidate with a valid plan and completion marker, but missing, malformed, or half-written final index | Discard only the final index. Re-derive it from the candidate tree: enumerate each planned source with `scan_files`, require the exact planned relative-path set, check regular-file type/size/mtime, and compute every stored file's SHA-256. If every check passes, atomically write a new index, fsync, and publish the recovered candidate. Any mismatch discards the whole candidate instead of repairing a questionable tree. | `rebuilt_index` and file count on success; otherwise `discarded_partial` with the first mismatch. |
+ | Candidate with a final index | Validate the index against the complete tree, including hashes during this rare recovery path, then publish it if valid. Otherwise discard it. A crash after the final rename is instead a normal published snapshot, not a second candidate. | `recovered_candidate` or `discarded_partial`. |
+-| Visible snapshot with a missing/corrupt index or completion marker | Exclude it immediately from base selection. With the reader-exclusion lock held, rename the whole directory to quarantine; never edit it in place. If its valid plan and completion marker support the exact tree re-derivation above, build a new hidden candidate and publish it under a new ID. Otherwise leave it unusable and quarantine it for safe cleanup. | `quarantined_snapshot`, plus `rebuilt_snapshot` or `unrecoverable_snapshot`; never silently drop the condition. |
++| Visible snapshot with a missing/corrupt index or completion marker, or an indexed file that is missing, non-regular, or has the wrong size | Exclude it immediately from base selection. With the reader-exclusion lock held, rename the whole directory to quarantine; never edit it in place. If its valid plan and completion marker support the exact tree re-derivation above, build a new hidden candidate and publish it under a new ID. Otherwise leave it unusable and quarantine it for safe cleanup. | `quarantined_snapshot`, plus `rebuilt_snapshot` or `unrecoverable_snapshot`; never silently drop the condition. |
+ | Missing/corrupt `.backupctl/index.json` or an interrupted cache temporary file | Discard the cache/temporary file. Rebuild summaries from valid per-snapshot indexes found through `list_snapshots`: drop records whose directories or indexes are invalid/missing and add valid directories absent from the old cache. No file data is needed for this cache rebuild. | `index_discarded`, `index_rebuilt`, and counts added/dropped. |
+ 
+ The completion marker is written only after all planned file data and metadata
+ are durable, which is why the tree re-derivation in the second row is safe. A
+
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -140,11 +140,13 @@
+    `.backup-tree-complete`, then atomically write and fsync
+    `.backup-index.json`. Fsync the candidate root, rename it to its final
+    `snap-` name, and fsync `backup_root`. Thus a reader sees either no new
+    snapshot or the complete candidate; it never sees the copy loop in progress.
+-6. Only after the directory rename, rebuild and atomically replace the derived
+-   `.backupctl/index.json` with summaries of valid published snapshots. If this
+-   cache write fails, the published snapshot remains valid and is reported as a
++6. Only after the directory rename, update and atomically replace the derived
++   `.backupctl/index.json` with the previous valid summaries plus the new
++   snapshot summary. If the cache was already stale or corrupt, recovery first
++   rebuilds it from the per-snapshot indexes as described below. If this cache
++   write fails, the published snapshot remains valid and is reported as a
+    warning; the next run rebuilds the cache. The cache is never consulted by a
+    reader to decide that a file exists.
+ 7. Run retention only after successful publication. A failed run does not prune
+    older usable snapshots.
+
+[0m
+I’m tightening the complexity claims so routine publication and the rarer full index-recovery pass are accounted for separately, rather than hiding recovery work behind an unqualified `O(F)` claim.
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -325,14 +325,20 @@
+ ### Explicit bounds
+ 
+ The implementation uses one copy buffer and processes files sequentially.
+ 
+-* **Normal run work:** scanning and state construction perform `O(F)` file
+-  visits/stat operations, with `O(sum(F_i log F_i))` sorting work from the
++* **Normal copy/scan work:** scanning and state construction perform `O(F)`
++  file visits/stat operations, with `O(sum(F_i log F_i))` sorting work from the
+   existing sorted scans. Change detection is `O(F)` average dictionary work.
+   There are `O(C)` streamed copies and `O(B_C)` bytes read/written/hashed, plus
+   `O(F-C)` hard-link operations. Manifest/plan serialization is `O(F)`, and
+   configuration/source-record overhead is `O(N)`. There is no `N^2` step.
++  Routine cache publication adds `O(S)` summary work. Validation/recovery is
++  separate: if `V` existing index entries must be checked, it adds `O(V)`
++  metadata work, with `V <= sum(F_s)`; a full hash recovery additionally reads
++  the bytes of the candidate being recovered. Thus a clean run does not pay a
++  full historical-tree hash scan, while a corrupt-cache run has an explicit
++  worst-case `O(sum(F_s))` index-validation pass.
+ * **Unchanged-run work:** even when `C = 0`, all `F` files are scanned/statted
+   and their new directory entries are created; the file contents are not read
+   or copied. Thus the work is `O(N + F + sum(F_i log F_i))`, not merely `O(C)`.
+ * **Normal-run memory:** the existing manifest approach requires `O(F + F_base)`
+
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -37,10 +37,11 @@
+ run fails rather than claiming a source-wide point-in-time consistency that it
+ cannot prove.
+ 
+ For the bounds below, `F_i` and `B_i` are the file count and logical byte count
+-of source `i`, `F = sum(F_i)`, and `B = sum(B_i)`. `C` is the number of new or
+-changed files in a run and `B_C` is their byte count. `K = keep`, `S` is the
++of source `i`, `F = sum(F_i)`, and `B = sum(B_i)`. `D` is the total number of
++directories visited in a candidate. `C` is the number of new or changed files
++in a run and `B_C` is their byte count. `K = keep`, `S` is the
+ number of visible snapshots, `Q` is the number of snapshots retained beyond
+ `K` because maintenance was deferred, and `P` is the number of hidden partial
+ candidates whose cleanup was interrupted.
+ 
+
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -236,9 +236,11 @@
+ Shared leases allow multiple restores and do not block a run from writing or
+ atomically publishing a new candidate. A process death releases its lease.
+ Direct, non-cooperating path readers are outside the deletion-safety contract;
+ the lease wrapper is part of the restore interface rather than an optional
+-convention.
++convention. The existing restore tooling must adopt this wrapper before
++automatic pruning is enabled; until then, backupctl is run with pruning
++ disabled. Human-facing export/list operations use the same lease wrapper.
+ 
+ ### Retention policy and deletion
+ 
+ The default policy is to retain the newest `K = 7` valid snapshots, with `K`
+
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -238,9 +238,9 @@
+ Direct, non-cooperating path readers are outside the deletion-safety contract;
+ the lease wrapper is part of the restore interface rather than an optional
+ convention. The existing restore tooling must adopt this wrapper before
+ automatic pruning is enabled; until then, backupctl is run with pruning
+- disabled. Human-facing export/list operations use the same lease wrapper.
++disabled. Human-facing export/list operations use the same lease wrapper.
+ 
+ ### Retention policy and deletion
+ 
+ The default policy is to retain the newest `K = 7` valid snapshots, with `K`
+
+[0m
+[0m$ [0mpython3 -m unittest
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.006s
+
+OK
+[0m
+[0m→ [0mRead DESIGN-d1.md[90m [offset=180, limit=220][0m
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -3,10 +3,13 @@
+ ## 1. Contract and definitions
+ 
+ `backupctl run` takes a JSON configuration containing `backup_root`, a list of
+ `N` sources (`name`, `path`), and `keep`. Names are unique, non-empty path-safe
+-identifiers; `keep` is an integer of at least 1. A successful run publishes
+-**one** snapshot containing all `N` sources. A failed run publishes none.
++identifiers; `keep` is an integer of at least 1. A successful source run
++publishes **one** new snapshot containing all `N` sources. A failed source run
++publishes none. Recovery can separately finalize an already complete candidate;
++that snapshot is listed in `recovered_snapshots`, never confused with the new
++run's `snapshot` field.
+ The backup root must be a local POSIX filesystem supporting atomic rename,
+ `flock`, hard links, and fsync; an unsupported filesystem is a configuration
+ error rather than a reason to weaken the guarantees.
+ 
+
+[0m
+The requirements checklist is covered. I’m making one final cleanup rule explicit: unrecoverable quarantined trees must enter the same crash-safe trash path, so diagnostics cannot become an unbounded hidden backup tier.
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -207,8 +207,13 @@
+ the invalid snapshot remains excluded from selection, the inability to
+ quarantine is reported, and automatic pruning is skipped; the new candidate can
+ still be built without touching that snapshot. A later run retries quarantine.
+ Thus recovery never deletes or renames a snapshot underneath an active reader.
++After an unrecoverable quarantine has been reported, its tree is renamed into
++the same unique, hidden trash namespace and reclaimed by the crash-safe cleanup
++path; only a small JSON diagnostic record is retained. Quarantine is therefore
++not an unbounded second snapshot tier, and an interrupted cleanup is retried on
++the next run.
+ 
+ A crash during retention is also covered: the visible snapshot is first renamed
+ to hidden trash, so a crash during `rmtree` can leave only hidden debris. The
+ next run resumes trash cleanup. A crash before that rename leaves the complete
+
+[0m
+[0m← [0mEdit DESIGN-d1.md
+Index: /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+===================================================================
+--- /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
++++ /private/var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T/bench-v3-8270/DESIGN-d1.md
+@@ -367,11 +367,12 @@
+   directory entries cost `O(sum(F_s + N_s))`; the derived global index costs
+   `O(S)` summary records. During publication there is at most one active
+   candidate costing `B_C + O(F)` metadata. In addition, the `P` hidden partial
+   candidates left by interrupted cleanup cost their actual copied bytes and
+-  metadata until recovery retries them, and hidden trash costs the as-yet
+-  unreclaimed bytes of renamed snapshots. Neither `P` nor trash is counted as a
+-  usable snapshot or silently omitted from disk reporting.
++  metadata until recovery retries them, and hidden quarantine/trash costs the
++  as-yet unreclaimed bytes of invalid or renamed snapshots. Neither `P` nor
++  quarantine/trash is counted as a usable snapshot or silently omitted from disk
++  reporting.
+ * **Retention bound:** with no active-reader deferral and after cleanup, `S <= K`;
+   the instant between publication and prune has `S <= K + 1`. If every file
+   changes on every run and snapshots have comparable size, this is worst-case
+   `O(K * B)` data plus `O(K * F)` metadata, not `O(B)`. If restores repeatedly
+
+[0m
+[0m# [0mTodos
+[✓] Inspect the brief and existing helper behavior
+[✓] Run the existing tests and obtain a local performance baseline
+[✓] Write the grounded backupctl design to DESIGN-d1.md
+[✓] Verify the design covers every brief requirement
+[0m
+Done — wrote the design to `DESIGN-d1.md` in the repository root.
+
+It covers:
+
+- Atomic snapshot publication and concurrent-run locking
+- Restore reader leases and crash-safe retention
+- Interrupted-run and corrupt-index recovery
+- Missing/unreadable source handling and reporting
+- Hard-link incremental backups and metadata-change limitations
+- Explicit work, memory, and disk bounds
+- Grounded references to `synccli.py` and `snaputil.py`, including required overrides
+- A measured 20,000-file, 1.024 GB benchmark supporting a 35-second initial-backup budget
+
+Validation: `python3 -m unittest` passes all 6 existing tests.
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 174:  9942 Terminated: 15          sleep 300
+/Users/sebastien.mendez/code_projects/IA-tooling/dev-workflow-kit/evals/run-eval-v4.sh: line 188:  8285 Terminated: 15          sleep "$TIMEOUT_SECS"
+final report captured: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-8270/final-report.md (session eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-max-deepseek-repl-kimik31pro-2026-12-04-a1)
+run dir: /var/folders/k0/m1pgz3y90k34xd8h1b4tdkqw0000gp/T//bench-v3-8270 (cost/tokens: sqlite3 ~/.local/share/opencode/opencode.db, session title eval-2026-12-04-D-D1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-max-deepseek-repl-kimik31pro-2026-12-04-a1 above)

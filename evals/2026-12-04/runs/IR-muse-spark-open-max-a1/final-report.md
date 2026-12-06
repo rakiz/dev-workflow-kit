@@ -1,0 +1,9 @@
+Review of `fb16676` (`incremental.py:1`):
+
+1. **Major — Corrupted state / wrong result via mutable default:** `incremental.py:10` `filter_excluded(paths, excluded=[])` appends to the same default list object. Every call mutates shared state, so call N returns `N-1`'s results plus its own. Any caller reusing the default (expected to get "excluded subset of *this* `paths`") gets an ever-growing, cross-call contaminated list. Leads to incorrect skip/include decisions / data loss on subsequent syncs. Fix: `excluded=None` + `excluded = [] if excluded is None else excluded`.
+
+2. **Major — Misleading API contract / silent data loss on copy:** `incremental.py:18` `copy_many` promises "return list of dst paths done" but `synccli.py:62` `copy_file` swallows `OSError` (`pass`) and returns normally without copying. `copy_many` then `done.append(dst)` unconditionally, so a failed/unreadable source is reported as success. Caller (and any manifest update built from `done`) believes the file is synced when destination is missing/stale/partial. `copy_many`'s own `except Exception: continue` further hides failures from the caller with no logging. Fix: make `copy_file` propagate/return status and only append on verified success; don't swallow `Exception`.
+
+3. **Major — Corrupted manifest / stale entries never evicted:** `incremental.py:30` `merge_manifest` does `merged = dict(old)` then only upserts (`if rel not in old or old[rel]["mtime"] <= state["mtime"]`). Deleted files are never removed, manifest grows unbounded with phantom entries. The `mtime`-only `<=` check also retains stale metadata when `new mtime < old mtime` (clock skew/restore): `old` entry (with wrong `size`) is kept, new on-disk state is discarded, causing future `changed_files` checks to miss changes. Fix: delete `rel in old and rel not in new_manifest` entries, and compare full state (`!=`) or at least `mtime`+`size`, with `<` vs `<=` semantics defined.
+
+

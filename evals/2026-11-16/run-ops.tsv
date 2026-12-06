@@ -3,6 +3,8 @@ eval-2026-11-16-D-D1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-
 eval-2026-11-16-D-D1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-high-g22	2026-11-16	D	1017	high	g22	scored	8.5	1	0.2384	tsv	667	164176	10912534	37044	66050	11179804
 eval-2026-11-16-D-D1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-low-g21	2026-11-16	D	1017	low	g21	scored	8.5	1	0.0864	tsv	298	82912	814094	17264	29896	944166
 eval-2026-11-16-D-D1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-low-g22	2026-11-16	D	1017	low	g22	scored	6.0	1	0.0779	tsv	293	92272	483910	17231	22164	615577
+eval-2026-11-25-D-D1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-max-maxfill-a1	2026-11-25	D	1017	max	a1	not-completed		0	0.0962	db	448	63465	389990	4680	57671	515806
+eval-2026-11-25-D-D1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-max-maxfill-retry3-a1	2026-11-25	D	1017	max	a1	completed		1	0.4863	db	1128	453789	20421928	62822	126875	21065414
 eval-2026-11-13-D-D1-fw-deepseek-v4p1-flash-1017-medium-p3	2026-11-13	D	1017	medium	p3	DNF		0	0.0000	tsv	0					
 eval-2026-11-16-D-D1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-medium-p5	2026-11-16	D	1017	medium	p5	scored	8.0	1	0.1222	tsv	247	192967	782582	19271	30436	1025256
 eval-2026-11-16-D-D1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-medium-p7	2026-11-16	D	1017	medium	p7	scored	6.0	1	0.1241	tsv	427	118021	2139650	28229	34982	2320882
@@ -58,8 +60,8 @@ eval-2026-11-16-D-D1-github-copilot-gemini-4-hydrogen-medium-p5	2026-11-16	D	hyd
 eval-2026-11-17-D-D1-github-copilot-gemini-4-hydrogen-medium-f41	2026-11-17	D	hydrogen	medium	f41	scored	5.5	1	0.2175	tsv	118	51950	159625	17010	0	228585
 eval-2026-11-17-D-D1-github-copilot-gemini-4-hydrogen-xhigh-g51	2026-11-17	D	hydrogen	xhigh	g51	scored	6.5	1	0.9456	tsv	668	148915	1113334	85158	0	1347407
 eval-2026-11-17-D-D1-github-copilot-gemini-4-hydrogen-xhigh-g52	2026-11-17	D	hydrogen	xhigh	g52	scored	7.0	1	0.6437	tsv	378	121335	621123	55343	0	797801
-eval-2026-11-17-D-D1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g21	2026-11-17	D	kimi	medium	g21	scored	6.0	1	0.3473	tsv	440	38203	430401	7887	10593	487084
-eval-2026-11-17-D-D1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g22	2026-11-17	D	kimi	medium	g22	scored	6.0	1	0.6356	tsv	537	59929	873011	11964	22148	967052
+eval-2026-11-17-D-D1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g21	2026-11-17	D	kimi-k3p1	medium	g21	completed		1	0.3473	tsv	440	38203	430401	7887	10593	487084
+eval-2026-11-17-D-D1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g22	2026-11-17	D	kimi-k3p1	medium	g22	completed		1	0.6356	tsv	537	59929	873011	11964	22148	967052
 eval-2026-11-22-D-D1-github-copilot-mai-code-2-catchup-mai-2026-11-22-a1	2026-11-22	D	mai-code-2	default	a1	completed		1	0.0463	db	120	49632	214016	6458	0	270106
 eval-2026-11-22-D-D1-github-copilot-mai-code-2-flash-catchup-mai-2026-11-22-a1	2026-11-22	D	mai-code-2-flash	default	a1	completed		1	0.0006	db	6	7755	39936	65	0	47756
 eval-2026-11-16-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-high-g21	2026-11-16	D	minimax	high	g21	DNF		0	0.0488	tsv	3043	61527	1183129	10427	26001	1281084
@@ -67,6 +69,8 @@ eval-2026-11-16-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-h
 eval-2026-11-17-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-high-f41	2026-11-17	D	minimax	high	f41	scored	5.5	1	0.0568	tsv	476	77928	1236790	21386	22895	1358999
 eval-2026-11-16-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low-g21	2026-11-16	D	minimax	low	g21	scored	1.5	1	0.0386	tsv	284	58255	894911	15291	12111	980568
 eval-2026-11-16-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low-g22	2026-11-16	D	minimax	low	g22	scored	2.0	1	0.0308	tsv	226	52446	665522	16658	4977	739603
+eval-2026-11-25-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-max-maxfill-a1	2026-11-25	D	minimax	max	a1	not-completed		0	0.1050	db	1716	107652	3125074	26656	43365	3302747
+eval-2026-11-25-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-max-maxfill-retry2-a1	2026-11-25	D	minimax	max	a1	completed		1	0.1493	db	1158	142150	5161159	36408	47780	5387497
 eval-2026-11-13-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-medium-p3	2026-11-13	D	minimax	medium	p3	scored	8.0	1	0.0565	tsv	501	82717	1074792	22234	24368	1204111
 eval-2026-11-16-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-medium-p5	2026-11-16	D	minimax	medium	p5	DNF		0	0.0335	tsv	1131	52804	721903	9346	15162	799215
 eval-2026-11-16-D-D1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-medium-p9	2026-11-16	D	minimax	medium	p9	DNF		0	0.0299	tsv	868	52006	732872	8922	9538	803338
@@ -113,6 +117,7 @@ eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-
 eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-high-g22	2026-11-16	DR2	1017	high	g22	scored	6.0	1	0.0199	tsv	45	55479	81465	2259	4004	143207
 eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-low-g21	2026-11-16	DR2	1017	low	g21	scored	5.0	1	0.0157	tsv	34	30858	117634	1530	3290	153312
 eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-low-g22	2026-11-16	DR2	1017	low	g22	scored	9.0	1	0.0137	tsv	22	30263	119106	1375	1842	152586
+eval-2026-11-25-T4V2-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-max-maxfill-a1	2026-11-25	DR2	1017	max	a1	completed		1	0.0217	db	61	30679	58228	1616	8527	99050
 eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-medium-g21	2026-11-16	DR2	1017	medium	g21	scored	4.0	1	0.0155	tsv	18	32384	56888	1663	2837	93772
 eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-medium-g22	2026-11-16	DR2	1017	medium	g22	scored	7.0	1	0.0144	tsv	25	30696	58318	1437	2597	93048
 eval-2026-11-17-T4V2-github-copilot-gpt-6-astra-g21	2026-11-17	DR2	astra	default	g21	scored	5.0	1	0.4431	tsv	78	48561	91397	2123	1919	144000
@@ -148,14 +153,16 @@ eval-2026-11-16-T4V2-github-copilot-gemini-4-hydrogen-high-p7	2026-11-16	DR2	hyd
 eval-2026-11-16-T4V2-github-copilot-gemini-4-hydrogen-high-p7r2	2026-11-16	DR2	hydrogen	high	p7r2	scored	2.0	1	0.0762	tsv	27	32423	56593	3114	0	92130
 eval-2026-11-16-T4V2-github-copilot-gemini-4-hydrogen-medium-p7	2026-11-16	DR2	hydrogen	medium	p7	scored	4.0	1	0.0691	tsv	28	29328	27224	3080	0	59632
 eval-2026-11-16-T4V2-github-copilot-gemini-4-hydrogen-medium-p7r2	2026-11-16	DR2	hydrogen	medium	p7r2	scored	5.0	1	0.0490	tsv	24	14939	41595	3136	0	59670
-eval-2026-11-17-T4V2-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g21	2026-11-17	DR2	kimi	medium	g21	scored	6.0	1	0.0654	tsv	55	10597	42048	703	2881	56229
-eval-2026-11-17-T4V2-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g22	2026-11-17	DR2	kimi	medium	g22	scored	5.0	1	0.0820	tsv	116	40068	138284	5122	6751	190225
+eval-2026-11-17-T4V2-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g21	2026-11-17	DR2	kimi-k3p1	medium	g21	completed		1	0.0654	tsv	55	10597	42048	703	2881	56229
+eval-2026-11-17-T4V2-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g22	2026-11-17	DR2	kimi-k3p1	medium	g22	completed		1	0.0820	tsv	116	40068	138284	5122	6751	190225
 eval-2026-11-22-T4V2-github-copilot-mai-code-2-catchup-mai-2026-11-22-a1	2026-11-22	DR2	mai-code-2	default	a1	completed		1	0.0078	db	14	9714	62976	543	0	73233
 eval-2026-11-22-T4V2-github-copilot-mai-code-2-flash-catchup-mai-2026-11-22-a1	2026-11-22	DR2	mai-code-2-flash	default	a1	completed		1	0.0010	db	23	9945	62976	944	0	73865
 eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-high-g21	2026-11-16	DR2	minimax	high	g21	scored	7.0	1	0.0135	tsv	133	37819	187894	2646	5635	233994
 eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-high-g22	2026-11-16	DR2	minimax	high	g22	scored	8.0	1	0.0111	tsv	68	31151	84827	2607	5932	124517
 eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low-g21	2026-11-16	DR2	minimax	low	g21	scored	3.0	1	0.0082	tsv	33	31307	84654	1993	1705	119659
 eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low-g22	2026-11-16	DR2	minimax	low	g22	scored	9.0	1	0.0091	tsv	47	30930	84244	2295	3066	120535
+eval-2026-11-25-T4V2-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-max-maxfill-a1	2026-11-25	DR2	minimax	max	a1	not-completed		0	0.0313	db	525	50714	765650	8580	11723	836667
+eval-2026-11-25-T4V2-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-max-maxfill-retry-a1	2026-11-25	DR2	minimax	max	a1	completed		1	0.0229	db	151	65409	152061	6621	11454	235545
 eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-medium-g21	2026-11-16	DR2	minimax	medium	g21	scored	8.0	1	0.0104	tsv	56	31267	115487	2264	4314	153332
 eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-medium-g22	2026-11-16	DR2	minimax	medium	g22	scored	9.0	1	0.0091	tsv	45	31145	84251	2148	3110	120654
 eval-2026-11-16-T4V2-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-xhigh-g21	2026-11-16	DR2	minimax	xhigh	g21	scored	9.0	1	0.0102	tsv	58	29406	87209	1910	5479	124004
@@ -193,6 +200,7 @@ eval-2026-11-18-IV2-RG3-github-copilot-gemini-4-carbon-high-m81	2026-11-18	I2	ca
 eval-2026-11-18-IV2-RG3-github-copilot-gemini-4-carbon-high-m82	2026-11-18	I2	carbon	high	m82	DNF		0	1.6229	db	1748	372668	715018	80605	0	1168291
 eval-2026-11-13-IV2-RG3-fw-deepseek-v4p1-flash-default-p3	2026-11-13	I2	dsflash	default	p3	not-completed		0	0.0000	tsv	0					
 eval-2026-11-16-IV2-RG3-ai-gateway-misc-fw-deepseek-v4-1-flash-p5	2026-11-16	I2	dsflash	default	p5	scored	8.0	1	0.0341	tsv	145	71774	1341306	9149	16125	1438354
+eval-2026-11-13-IV2-RG3-fireworks-ai-accounts-fireworks-models-ember-1-p3	2026-11-13	I2	ember	default	p3	not-completed		0	0.1839	tsv	22	42462	140138	923	43	183566
 eval-2026-11-17-IV2-RG3-github-copilot-claude-fable-5-g21	2026-11-17	I2	fable	default	g21	scored	6.0	1	1.8633	tsv	134	28	677964	6267	2646	746059
 eval-2026-11-17-IV2-RG3-github-copilot-gemini-3-8-flash-medium-g21	2026-11-17	I2	gem38	medium	g21	scored	8.0	1	0.7704	tsv	495	261916	4129896	70472	0	4462284
 eval-2026-11-17-IV2-RG3-github-copilot-gemini-3-8-flash-medium-g22	2026-11-17	I2	gem38	medium	g22	scored	7.0	1	0.6368	tsv	463	211935	3174014	63948	0	3449897
@@ -226,8 +234,8 @@ eval-2026-11-13-IV2-RG3-github-copilot-gemini-4-hydrogen-medium-p3	2026-11-13	I2
 eval-2026-11-16-IV2-RG3-github-copilot-gemini-4-hydrogen-medium-p5	2026-11-16	I2	hydrogen	medium	p5	scored	6.0	1	0.2853	tsv	1281	68153	441069	20005	0	529227
 eval-2026-11-17-IV2-RG3-github-copilot-gemini-4-hydrogen-xhigh-g51	2026-11-17	I2	hydrogen	xhigh	g51	scored	2.0	1	0.6024	tsv	412	75188	271987	62564	0	409739
 eval-2026-11-17-IV2-RG3-github-copilot-gemini-4-hydrogen-xhigh-g52	2026-11-17	I2	hydrogen	xhigh	g52	scored	2.0	1	0.6943	tsv	459	89184	463715	70105	0	623004
-eval-2026-11-17-IV2-RG3-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g21	2026-11-17	I2	kimi	medium	g21	scored	6.0	1	0.5018	tsv	365	41868	1086203	8771	11315	1148157
-eval-2026-11-17-IV2-RG3-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g22	2026-11-17	I2	kimi	medium	g22	scored	8.0	1	0.4710	tsv	386	57050	907321	8682	8864	981917
+eval-2026-11-17-IV2-RG3-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g21	2026-11-17	I2	kimi-k3p1	medium	g21	completed		1	0.5018	tsv	365	41868	1086203	8771	11315	1148157
+eval-2026-11-17-IV2-RG3-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g22	2026-11-17	I2	kimi-k3p1	medium	g22	completed		1	0.4710	tsv	386	57050	907321	8682	8864	981917
 eval-2026-11-16-IV2-RG3-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-high-g21	2026-11-16	I2	minimax	high	g21	scored	8.0	1	0.1018	tsv	381	113113	3588718	13600	38007	3753438
 eval-2026-11-16-IV2-RG3-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-high-g22	2026-11-16	I2	minimax	high	g22	scored	7.0	1	0.0675	tsv	335	84527	1810989	10179	35881	1941576
 eval-2026-11-16-IV2-RG3-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low-g21	2026-11-16	I2	minimax	low	g21	scored	10.0	1	0.0834	tsv	311	83120	3119472	13575	26601	3242768
@@ -265,6 +273,7 @@ eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-fla
 eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-high-q52	2026-11-20	I2-RG4	1017	high	q52	scored	13.0	1	0.0786	db	203	79614	1597706	11879	25706	1714905
 eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-low-q51	2026-11-20	I2-RG4	1017	low	q51	scored	12.5	1	0.0500	db	124	62114	1188962	8802	11410	1271288
 eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-low-q52	2026-11-20	I2-RG4	1017	low	q52	scored	11.5	1	0.0553	db	143	64258	1258748	9234	14525	1346765
+eval-2026-11-25-IV2-RG4-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-max-maxfill-a1	2026-11-25	I2-RG4	1017	max	a1	completed		1	0.0799	db	212	84410	1490038	12485	25547	1612480
 eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-medium-q51	2026-11-20	I2-RG4	1017	medium	q51	scored	13.0	1	0.0938	db	244	91123	2319066	14995	28799	2453983
 eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-medium-q52	2026-11-20	I2-RG4	1017	medium	q52	scored	11.0	1	0.0589	db	148	67942	1444594	8489	16412	1537437
 eval-2026-11-20-IV2-RG4-github-copilot-gemini-4-argon-high-q51	2026-11-20	I2-RG4	argon	high	q51	scored	12.0	1	0.8680	db	780	119891	890875	53912	0	1064678
@@ -300,12 +309,13 @@ eval-2026-11-20-IV2-RG4-github-copilot-gemini-4-hydrogen-high-q51	2026-11-20	I2-
 eval-2026-11-20-IV2-RG4-github-copilot-gemini-4-hydrogen-high-q52	2026-11-20	I2-RG4	hydrogen	high	q52	scored	13.0	1	0.6461	db	356	144386	624964	51019	0	820369
 eval-2026-11-20-IV2-RG4-github-copilot-gemini-4-hydrogen-medium-q51	2026-11-20	I2-RG4	hydrogen	medium	q51	scored	11.0	1	0.3017	db	158	69874	353252	22726	0	445852
 eval-2026-11-20-IV2-RG4-github-copilot-gemini-4-hydrogen-medium-q52	2026-11-20	I2-RG4	hydrogen	medium	q52	scored	11.0	1	0.3458	db	182	77257	590715	24746	0	692718
-eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-q51	2026-11-20	I2-RG4	kimi	medium	q51	scored	11.0	1	0.7996	db	1036	203626	930134	8998	11636	1154394
-eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-q52	2026-11-20	I2-RG4	kimi	medium	q52	scored	11.0	1	0.5589	db	422	65261	1116128	10970	9543	1201902
+eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-q51	2026-11-20	I2-RG4	kimi-k3p1	medium	q51	completed		1	0.7996	db	1036	203626	930134	8998	11636	1154394
+eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-q52	2026-11-20	I2-RG4	kimi-k3p1	medium	q52	completed		1	0.5589	db	422	65261	1116128	10970	9543	1201902
 eval-2026-11-22-IV2-RG4-github-copilot-mai-code-2-catchup-mai-2026-11-22-a1	2026-11-22	I2-RG4	mai-code-2	default	a1	completed		1	0.0637	db	130	42911	968704	7198	0	1018813
 eval-2026-11-22-IV2-RG4-github-copilot-mai-code-2-flash-catchup-mai-2026-11-22-a1	2026-11-22	I2-RG4	mai-code-2-flash	default	a1	completed		1	0.0119	db	134	102920	934912	8136	0	1045968
 eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low-q51	2026-11-20	I2-RG4	minimax	low	q51	scored	11.0	1	0.0405	db	162	54987	1347339	9440	10592	1422358
 eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low-q52	2026-11-20	I2-RG4	minimax	low	q52	scored	13.0	1	0.1040	db	321	86806	4445509	15805	24627	4572747
+eval-2026-11-25-IV2-RG4-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-max-maxfill-a1	2026-11-25	I2-RG4	minimax	max	a1	not-completed		0	0.0278	db	266	37453	160713	871	32033	231070
 eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-medium-q51	2026-11-20	I2-RG4	minimax	medium	q51	scored	11.0	1	0.0605	db	241	71702	2077051	11901	19109	2179763
 eval-2026-11-20-IV2-RG4-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-medium-q52	2026-11-20	I2-RG4	minimax	medium	q52	scored	11.0	1	0.0530	db	210	70115	1597995	10481	20356	1698947
 eval-2026-11-19-IV2-RG4-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-xhigh-r41	2026-11-19	I2-RG4	minimax	xhigh	r41	DNF		0	0.0301	db	235	36707	321175	774	32111	390767
@@ -329,6 +339,7 @@ eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-10
 eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-high-g22	2026-11-16	IR	1017	high	g22	scored	3.0	1	0.0168	tsv	32	34551	184016	1479	2962	223008
 eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-low-g21	2026-11-16	IR	1017	low	g21	scored	2.0	1	0.0174	tsv	35	35090	285096	1373	2927	324486
 eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-low-g22	2026-11-16	IR	1017	low	g22	scored	2.0	1	0.0203	tsv	18	57797	60492	637	1529	120455
+eval-2026-11-25-T3-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-max-maxfill-a1	2026-11-25	IR	1017	max	a1	completed		1	0.0322	db	91	44420	261468	1616	12832	320336
 eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-medium-g21	2026-11-16	IR	1017	medium	g21	scored	3.0	1	0.0215	tsv	47	42497	246376	1240	4811	294924
 eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-medium-g22	2026-11-16	IR	1017	medium	g22	scored	2.0	1	0.0147	tsv	27	31064	118414	891	2994	153363
 eval-2026-11-17-T3-github-copilot-gemini-4-argon-high-g21	2026-11-17	IR	argon	high	g21	scored	2.0	1	0.0727	tsv	293	14264	102031	3399	0	119694
@@ -360,14 +371,15 @@ eval-2026-11-16-T3-github-copilot-gemini-4-hydrogen-high-p7	2026-11-16	IR	hydrog
 eval-2026-11-16-T3-github-copilot-gemini-4-hydrogen-high-p7r2	2026-11-16	IR	hydrogen	high	p7r2	scored	2.0	1	0.0899	tsv	47	24748	128645	5754	0	159147
 eval-2026-11-16-T3-github-copilot-gemini-4-hydrogen-medium-p7	2026-11-16	IR	hydrogen	medium	p7	scored	3.0	1	0.0519	tsv	30	14359	100319	3040	0	117718
 eval-2026-11-16-T3-github-copilot-gemini-4-hydrogen-medium-p7r2	2026-11-16	IR	hydrogen	medium	p7r2	scored	3.0	1	0.0569	tsv	32	17140	127259	2880	0	147279
-eval-2026-11-17-T3-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g21	2026-11-17	IR	kimi	medium	g21	scored	2.0	1	0.0871	tsv	136	13912	95947	960	3048	113867
-eval-2026-11-17-T3-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g22	2026-11-17	IR	kimi	medium	g22	scored	2.0	1	0.0718	tsv	142	12050	99272	846	1943	114111
+eval-2026-11-17-T3-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g21	2026-11-17	IR	kimi-k3p1	medium	g21	completed		1	0.0871	tsv	136	13912	95947	960	3048	113867
+eval-2026-11-17-T3-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g22	2026-11-17	IR	kimi-k3p1	medium	g22	completed		1	0.0718	tsv	142	12050	99272	846	1943	114111
 eval-2026-11-22-T3-github-copilot-mai-code-2-catchup-mai-2026-11-22-a1	2026-11-22	IR	mai-code-2	default	a1	completed		1	0.0100	db	16	13560	63488	649	0	77697
 eval-2026-11-22-T3-github-copilot-mai-code-2-flash-catchup-mai-2026-11-22-a1	2026-11-22	IR	mai-code-2-flash	default	a1	completed		1	0.0218	db	131	66403	357370	5535	10202	439510
 eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-high-g21	2026-11-16	IR	minimax	high	g21	scored	3.0	1	0.0108	tsv	40	35188	180965	1802	2895	220850
 eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-high-g22	2026-11-16	IR	minimax	high	g22	scored	3.0	1	0.0107	tsv	37	33020	236307	1518	2112	272957
 eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low-g21	2026-11-16	IR	minimax	low	g21	scored	3.0	1	0.0076	tsv	27	28762	115378	1114	1514	146768
 eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low-g22	2026-11-16	IR	minimax	low	g22	scored	2.0	1	0.0077	tsv	31	30650	84969	843	2160	118622
+eval-2026-11-25-T3-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-max-maxfill-a1	2026-11-25	IR	minimax	max	a1	completed		1	0.0155	db	90	39781	223966	2644	7655	274046
 eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-medium-g21	2026-11-16	IR	minimax	medium	g21	scored	3.0	1	0.0102	tsv	38	29928	234511	1520	2217	268176
 eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-medium-g22	2026-11-16	IR	minimax	medium	g22	scored	3.0	1	0.0110	tsv	46	32617	206463	1563	3401	244044
 eval-2026-11-16-T3-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-xhigh-g21	2026-11-16	IR	minimax	xhigh	g21	scored	3.0	1	0.0146	tsv	67	38922	244663	2302	6227	292114
@@ -394,6 +406,7 @@ eval-2026-11-16-T1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-10
 eval-2026-11-16-T1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-low-g22	2026-11-16	O	1017	low	g22	scored	6.0	1	0.0138	tsv	20	32805	86222	1863	1031	121921
 eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-low-o21	2026-11-17	O	1017	low	o21	scored	6.0	1	0.0151	tsv	25	33881	121828	2212	1321	159242
 eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-low-o22	2026-11-17	O	1017	low	o22	scored	6.0	1	0.0220	tsv	22	60113	58788	2021	1009	121931
+eval-2026-11-25-T1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-max-maxfill-a1	2026-11-25	O	1017	max	a1	completed		1	0.0182	db	38	34204	89140	2269	3872	129485
 eval-2026-11-16-T1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-medium-g21	2026-11-16	O	1017	medium	g21	scored	6.0	1	0.0183	tsv	36	35054	160580	2362	3342	201338
 eval-2026-11-16-T1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-medium-g22	2026-11-16	O	1017	medium	g22	scored	7.0	1	0.0179	tsv	34	35361	152812	2252	3054	193479
 eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-deepseek-v4p1-flash-1017-medium-o21	2026-11-17	O	1017	medium	o21	scored	7.0	1	0.0163	tsv	27	34484	118360	2528	1802	157174
@@ -449,12 +462,12 @@ eval-2026-11-17-T1-github-copilot-gemini-4-hydrogen-high-f41	2026-11-17	O	hydrog
 eval-2026-11-16-T1-github-copilot-gemini-4-hydrogen-medium-p8	2026-11-16	O	hydrogen	medium	p8	superseded		0	0.0557	tsv	26	18042	70266	3116	0	91424
 eval-2026-11-16-T1-github-copilot-gemini-4-hydrogen-medium-p8r2	2026-11-16	O	hydrogen	medium	p8r2	superseded		0	0.0524	tsv	24	18109	70356	2658	0	91123
 eval-2026-11-17-T1-github-copilot-gemini-4-hydrogen-medium-f41	2026-11-17	O	hydrogen	medium	f41	scored	5.0	1	0.0822	tsv	29	34490	53946	3518	0	91954
-eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-high-o21	2026-11-17	O	kimi	high	o21	scored	4.0	1	0.0629	tsv	41	11166	68568	1033	1649	82416
-eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-high-o22	2026-11-17	O	kimi	high	o22	scored	4.0	1	0.0548	tsv	44	10178	42134	882	1715	54909
-eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g21	2026-11-17	O	kimi	medium	g21	scored	4.0	1	0.0803	tsv	247	25744	26472	1216	1132	54564
-eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g22	2026-11-17	O	kimi	medium	g22	scored	4.0	1	0.0335	tsv	242	678	51488	1093	1090	54349
-eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-o21	2026-11-17	O	kimi	medium	o21	scored	5.0	1	0.1043	tsv	72	28289	52241	1389	2340	84259
-eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-o22	2026-11-17	O	kimi	medium	o22	scored	4.0	1	0.0756	tsv	27	26524	25741	1066	672	54003
+eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-high-o21	2026-11-17	O	kimi-k3p1	high	o21	completed		1	0.0629	tsv	41	11166	68568	1033	1649	82416
+eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-high-o22	2026-11-17	O	kimi-k3p1	high	o22	completed		1	0.0548	tsv	44	10178	42134	882	1715	54909
+eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g21	2026-11-17	O	kimi-k3p1	medium	g21	completed		1	0.0803	tsv	247	25744	26472	1216	1132	54564
+eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-g22	2026-11-17	O	kimi-k3p1	medium	g22	completed		1	0.0335	tsv	242	678	51488	1093	1090	54349
+eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-o21	2026-11-17	O	kimi-k3p1	medium	o21	completed		1	0.1043	tsv	72	28289	52241	1389	2340	84259
+eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-kimi-k3p1-pro-medium-o22	2026-11-17	O	kimi-k3p1	medium	o22	completed		1	0.0756	tsv	27	26524	25741	1066	672	54003
 eval-2026-11-22-T1-github-copilot-mai-code-2-catchup-mai-2026-11-22-a1	2026-11-22	O	mai-code-2	default	a1	completed		1	0.0147	db	17	24671	23552	717	0	48940
 eval-2026-11-22-T1-github-copilot-mai-code-2-flash-catchup-mai-2026-11-22-a1	2026-11-22	O	mai-code-2-flash	default	a1	completed		1	0.0015	db	14	25171	23040	641	0	48852
 eval-2026-11-16-T1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-high-g21	2026-11-16	O	minimax	high	g21	scored	7.0	1	0.0125	tsv	58	34905	217683	3171	3522	259281
@@ -465,6 +478,7 @@ eval-2026-11-16-T1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low
 eval-2026-11-16-T1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low-g22	2026-11-16	O	minimax	low	g22	scored	2.0	1	0.0077	tsv	26	31204	84177	2449	496	118326
 eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low-o21	2026-11-17	O	minimax	low	o21	scored	4.0	1	0.0070	tsv	26	31317	55878	2078	443	89716
 eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-low-o22	2026-11-17	O	minimax	low	o22	scored	6.0	1	0.0073	tsv	29	31352	55908	2705	283	90248
+eval-2026-11-25-T1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-max-maxfill-a1	2026-11-25	O	minimax	max	a1	completed		1	0.0188	db	129	43845	185706	4791	10919	245261
 eval-2026-11-16-T1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-medium-g21	2026-11-16	O	minimax	medium	g21	scored	5.0	1	0.0080	tsv	30	31372	84007	2533	810	118722
 eval-2026-11-16-T1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-medium-g22	2026-11-16	O	minimax	medium	g22	scored	5.0	1	0.0086	tsv	30	30276	148613	2298	791	181978
 eval-2026-11-17-T1-fireworks-ai-accounts-fireworks-models-minimax-m3p1-flash-medium-o21	2026-11-17	O	minimax	medium	o21	scored	4.0	1	0.0093	tsv	51	31318	115096	3045	1796	151255

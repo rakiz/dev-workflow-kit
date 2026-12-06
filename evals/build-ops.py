@@ -28,7 +28,10 @@ MODEL_KEYS=[  # (substring in title, run-scores model key); order matters
  ("gpt-6-astra","astra"),("gpt-6-2-sol","gpt-6.2-sol"),("gpt-6-1-terra","terra"),("gpt-6-1-sol","sol"),
  ("gemini-4-argon","argon"),("gemini-4-carbon","carbon"),("gemini-4-hydrogen","hydrogen"),("gemini-3-8-flash","gem38"),
  ("glm-5-3-flash","glm"),("deepseek-v4-1-flash","dsflash"),("deepseek-v4p1-flash","dsflash"),
- ("grok-4-7","grok"),("minimax-m3p1-flash","minimax"),("qwen3p8","qwen"),("muse-spark","muse"),("kimi-k3p1","kimi"),
+ ("grok-4-7","grok"),("minimax-m3-","minimax-m3"),("minimax-m3p1-flash","minimax"),("qwen4-max","qwen4-max"),
+ ("qwen3p8-max","qwen3p8-max"),("qwen3p8","qwen"),("muse-spark","muse"),("kimi-k3p1-pro","kimi-k3p1"),
+ ("kimi-k3-","kimi-k3"),("hy4-flash","hy4"),("inkling-2-mini","inkling-mini"),("inkling-2-small","inkling-small"),
+ ("ultramarine","ultramarine"),("amazon-ergo","ergo"),("ember-1","ember"),
  ("mai-code-2-flash","mai-code-2-flash"),("mai-code-2","mai-code-2"),
 ]
 EFFORTS={"low","medium","high","xhigh","max"}
