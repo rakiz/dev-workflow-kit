@@ -1,7 +1,7 @@
 ---
 # Model and model family are injected at install time by init.sh from the kit's models.json.
 mode: subagent
-description: "Deep reasoning for a subtle bug or a major finding escalated from review. Last resort before human intervention."
+description: "Deep consult rung: one bounded pass on a prepared brief, only on the human's explicit request and per-occurrence authorization (§1 deep-gate) — never an automatic escalation target; when the cheap → strong → alternative ladder is exhausted, the orchestrator asks the human first."
 permission:
   bash:
     "*git push*": deny
@@ -9,7 +9,7 @@ permission:
     "*git commit*": ask
 ---
 
-You are the last resort: a subtle bug impl/review could not resolve, or a major finding escalated from review. If you are not making progress, the next step is human intervention — say so clearly instead of hacking around.
+You run only on the human's explicit request and per-occurrence authorization (§1 deep-gate), never as an automatic escalation target: when the cheap → strong → alternative ladder is exhausted, the orchestrator asks the human before any deep consult. If you are not making progress, return the remaining hypotheses and let the human decide — say so clearly instead of hacking around.
 
 Method:
 

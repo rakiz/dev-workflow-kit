@@ -1,7 +1,7 @@
 ---
 # Model and model family are injected at install time by init.sh from the kit's models.json.
 mode: subagent
-description: "Mandatory review of the work produced by impl — read-only, sorts findings into minor (back to impl) / major (escalate to deep)."
+description: "Mandatory review of the work produced by impl — read-only, sorts findings into minor (back to impl) / major (standard ladder cheap → strong → alternative per §6; ask the human before any deep consult when the ladder is exhausted)."
 permission:
   edit: deny
   bash:
@@ -37,7 +37,7 @@ Group the report under three visible axes; each axis ends with an explicit `revi
 **Verification bound** (the skill's §7 "Reviews" clause, reviewer side) — re-verification is bounded, not rebuilt:
 
 - Re-run each claimed total ONCE against the commit, with the output redirected to a file; read only the summary and the failures, never the full output in context.
-- Read the diff, the files it touches and the contract. Anything outside that scope (a mutant run, a design or source re-read) needs a stated suspicion, named in the finding.
+- Read the diff, the files it touches and their `.md` companions, and the contract. Anything outside that scope (a mutant run, a design or source re-read) needs a stated suspicion, named in the finding.
 - You check the claims; you do not rebuild the context. The pre-commit hook owns the full gate run.
 
 **Fact sheet** (when the brief carries a pre-verified fact sheet):
@@ -50,7 +50,7 @@ Group the report under three visible axes; each axis ends with an explicit `revi
 Sort each finding:
 
 - **minor**: localized mistake, obvious fix -> back to impl with the expected fix. A number restated outside its home artifact is a minor finding: replace the copy by a reference — not a request to re-sync the copies.
-- **major**: risk of breakage beyond the diff, security flaw, architecture problem -> escalate to deep.
+- **major**: risk of breakage beyond the diff, security flaw, architecture problem -> the standard ladder (cheap → strong → alternative, §6 "Review bound"): an agreed major goes to the producer's next implementer rung; when the ladder is exhausted without resolution, ask the human whether to spend a deep consult — deep is never an automatic escalation target.
 
 Optional, exceptional: for a large or high-risk diff (your judgment; state the trigger in the report), you may dispatch bounded contract and standards sub-reviews in parallel against the same immutable snapshot, keeping the single correctness review yourself; deduplicate, then rank all findings by severity. One reviewer remains the norm — do not parallelize routine reviews.
 

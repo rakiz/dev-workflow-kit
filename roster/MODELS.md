@@ -164,9 +164,11 @@ ladder stops at the human. Or straight to `claude-opus-5.5`.
 
 ### deep — `github-copilot/claude-opus-5.5` (family: claude)
 
-Last resort: subtle bugs, escalated majors, the step before human
-intervention. Runs rarely, so it is the one place where a top reasoning model
-is affordable and worth it. Anthropic models are the natural choice here —
+Consult rung, run only on the human's explicit per-occurrence authorization
+(SKILL.md §1 deep-gate); not on the escalation ladder — when the cheap →
+strong → alternative ladder is exhausted, the orchestrator asks the human
+before any deep consult. Runs rarely, so it is the one place where a top
+reasoning model is affordable and worth it. Anthropic models are the natural choice here —
 the kit still avoids paying premium prices anywhere else. It runs the same
 top Claude as the global roster's strong rungs, at the model's default
 reasoning effort (no `variant`).

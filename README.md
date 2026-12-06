@@ -122,7 +122,7 @@ dev-workflow-kit/
 │   │   ├── review.md        #   read-only review, minor/major findings
 │   │   ├── explore.md       #   read-only codebase exploration
 │   │   ├── design-review.md #   approach critique before writing code
-│   │   └── deep.md          #   deep reasoning, last resort
+│   │   └── deep.md          #   bounded deep consult, human-authorized only
 │   ├── skill/dev-workflow/  # opencode skill → .opencode/skill/dev-workflow/
 │   │   └── SKILL.md         #   TODO/INPROGRESS/CHANGELOG cycle, conventions, companions, commit, periodic review
 │   ├── hooks/pre-commit.sh  # pre-commit hook driven by dev-workflow.json
