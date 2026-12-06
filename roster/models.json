@@ -41,6 +41,10 @@
       "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
       "family_hint": "hy4"
     },
+    "deep": {
+      "model": "github-copilot/claude-opus-5.5",
+      "family_hint": "claude"
+    },
     "strong-code": {
       "model": "fireworks-ai/accounts/fireworks/models/inkling-2-small",
       "family_hint": "inkling"

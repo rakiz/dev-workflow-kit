@@ -40,6 +40,13 @@ model: fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us
 # Model family: ultramarine.
 ```
 
+## deep
+
+```yaml
+model: github-copilot/claude-opus-5.5
+# Model family: claude.
+```
+
 ## strong-code-alternative
 
 ```yaml

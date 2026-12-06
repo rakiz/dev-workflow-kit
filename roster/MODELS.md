@@ -34,6 +34,7 @@ The block below is generated from `roster/models.json` by `roster/build.sh` — 
 | `cheap-design` | `github-copilot/claude-haiku-5.5` | medium | claude |
 | `cheap-mech` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
 | `cheap-review` | `fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us` | — | ultramarine |
+| `deep` | `github-copilot/claude-opus-5.5` | — | claude |
 | `strong-code-alternative` | `github-copilot/claude-haiku-5.5` | high | claude |
 | `strong-code-alternative2` | `github-copilot/claude-opus-5.5` | — | claude |
 | `strong-code` | `fireworks-ai/accounts/fireworks/models/inkling-2-small` | — | inkling |
