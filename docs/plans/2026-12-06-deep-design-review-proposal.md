@@ -1,0 +1,28 @@
+# Deep design review — additive post-review rung (proposal, 2026-12-06)
+
+Status: **OWNER-APPROVED 2026-12-06 — DIRECTION ADOPTED ("ok to have a deep design review"), NOT ACTIVATED.** Still pending before any activation: the owner-validated bench, the `roster/models.json` / `roster/MODELS.md` / `docs/plans/workflow-v2.1.md` (J4) registration per this document's exact change, and the open name decision (reuse `deep-design-review` vs rename, given the vacated-slot STOP at `workflow-v2.1.md:236-244,601`). Implementation is a follow-up task, not part of the 0.9.7 rules commit. Until registered, the rung proposes itself to the owner at the trigger moment and never activates alone; this status authorizes no dispatch or kit edit. Written in the skill's §9 block format (target file(s), exact change, evidence, acceptance check) so a fresh kit-repo session can extract it as a single unit.
+
+## Tension to solve
+
+`docs/plans/workflow-v2.1.md:139-143` rejects "deep as upstream advisor for any architectural task"; J1 is held at SKIP by default (R2) at `workflow-v2.1.md:48-52,133`: deep spend needs a decidable gate, and an "on estime" trigger is a judgment, not a gate. Design review is already mandatory for architectural tasks (SKILL.md §1, "Architectural tasks"), and the §6 review bound (round 1 → fix → round 2 fresh review) is the standing quality mechanism. The proposed rung does not replace either: it is an additive, once-per-task consult at the END of the cycle, behind an enumerated gate, aimed at one observed hole class that cheap review does not cover.
+
+## Extractable block
+
+**Target file(s)**: new global rung `workflow/agent/deep-design-review.md`; `roster/models.json` (seat and ladder registration); `roster/MODELS.md` (regenerated via `roster/build.sh --check`); `docs/plans/workflow-v2.1.md` (job J4 added to §2.1's job table and gate/decision-log machinery); one owner-validated bench for the seat, produced and accepted before registration. No other kit file changes under this proposal.
+
+**Exact change**: add rung `deep-design-review` on the deep seat (opus, family `claude`), invoked only at the end of a cycle AFTER the standard review bound has run to completion — never as a substitute for it, never upstream of implementation. It reads the design, the contract and the final diff, and returns contract/design holes with `file:line`, not a re-review of implementation style. Entry criteria, all decidable from artifacts and written here rather than left to judgment: **rigorous lane + a new contract + blast radius**, OR **a contested major finding**, OR **an owner call**. Bounds: at most **one consult per task**, **one pass**, cap **$4** (the plan's D-A1 default for deep consults, §2.1), and a `deep-gate` decision-log entry in `INPROGRESS.md` written at the design step BEFORE any spend (SKILL.md §1, "Design step"; plan §2.6 format). Family rule: deep = `claude`; the consult is **forbidden when the design was produced by claude**, owner override only, and in any case the reviewer family must differ from the producer's (§6). Add J4 to the plan's job table with this gate, output and bound; if the bench does not validate the seat, J4 is not registered and the proposal closes as a no-op with the evidence recorded.
+
+**Evidence**: owner observation 2026-11-28 — whenever the cheap reviews agreed, opus layered on top found holes (`scratch/BACKLOG-external-ideas.md:523-524`): cheap review caught the implementation MAJOR (baseline lock), deep caught the contract/design contradiction class (`scratch/BACKLOG-external-ideas.md:524`). The proposal targets the second class only. The plan's own rejection of unmeasured, ungated upstream deep (`workflow-v2.1.md:139-143`) and its $4 one-pass precedent (`workflow-v2.1.md:131-135`) are the design constraints the gate above satisfies; §6's review bound (`SKILL.md:70`) is what the additive pass must leave intact.
+
+**Counter-evidence on file**: the plan's P0 deleted the `strong-design-review-alternative2` rung and left the deep `design-review` slot vacant under ruling R3 (STOP) (`workflow-v2.1.md:601`); the arbiter ruling explicitly rejected filling the `deep-design-review` slot because it is a review job with a "≠ producer's family" lineage, not an arbitration ruling, keeping the vacant-rung stop instead (`workflow-v2.1.md:236-244`). This proposal deliberately reopens that owner decision with the new 2026-11-28 pattern — cheap reviews agreeing while deep found contract/design holes — as its evidence. The name `deep-design-review` also collides with the vacated slot: the human decides whether to reuse it or rename the rung so the STOP remains distinct, and no activation or rename happens without that decision.
+
+## Acceptance check
+
+1. A fresh session can evaluate every entry criterion from the task's lane tag, contract and decision log without an "on estime" judgment; ambiguity fails the gate (SKIP).
+2. No deep spend exists without a preceding `deep-gate` decision-log entry naming class, scope, reason and cap.
+3. One pass, ≤1 consult/task, $4 cap: the gate line and the usage record agree; any overrun is a `RULE-DEVIATION`, not a silent exception.
+4. Family rule holds on both axes — design producer vs deep seat, and reviewer vs producer — verified from the `# Model family:` headers; a claude-produced design has an owner override on file or no consult.
+5. The standard §6 review bound still runs in full; a cycle where the deep pass replaces round 2 fails acceptance.
+6. The new seat's bench is owner-validated and `roster/build.sh --check` is green before any rung or plan edit lands.
+
+**Decision required**: adopt, defer with a named reopening condition, or reject. No activation without it.

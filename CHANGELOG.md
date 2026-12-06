@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- Three workflow rules transcribed from the 0.9.7 selection in `SKILL.md` (dense prose, no new rungs): anti-silent-defeat (§1, "The human is right by default") — a request reverting, replacing or invalidating recently accepted work is a conflict shown as what/when/cost, with confirm/clarify/reformulate as the only outcomes, and a subagent variant where a brief contradicting just-written work is raised, not executed; scripted volume (§1 "Implementation briefs are execution-first" + §7 "Verification bound") — predictable serial operations run as a loop with per-case status and a summary file the context reads, an exit 0 without per-case proof is not proof, exploration/unpredictable failures/small N are the bounds, and the reviewer case is 23 gates + 10 mutants as one script rather than 33 interactive rounds; companion-first reading order (§2) — read an existing `.md` companion before the code (the code verifies, the companion orients), conditional on existence, bounded by §7 and the brief's file scope, with §3 verification of its claims and the trivial-file cost boundary (backlog 2026-11-30 + 2026-12-04 entries; impl.md/review.md carry the one-clause secondary insertions).
+- Two deep-spend proposals written to `docs/plans/` (2026-12-06-deep-design-review-proposal.md, 2026-12-06-deep-prevalidation-proposal.md): an additive post-review deep design-review rung and bounded deep pre-validation/J1 method authoring with a 3-task pilot. Both are proposals to the human only — the mechanism proposes itself at the trigger moment and never activates alone; no rung, roster or plan change is made until the human decides.
+
 ## [0.9.6] - 2026-12-05
 
 ### Changed

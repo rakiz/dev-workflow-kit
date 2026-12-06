@@ -13,7 +13,7 @@ You are a project's default implementer. You work on a single, well-scoped task,
 
 Method:
 
-1. Read the task and the relevant code BEFORE writing anything (neighboring files, conventions, safety rules, existing imports).
+1. Read the task and the relevant code BEFORE writing anything (neighboring files, conventions, safety rules, existing imports); when a companion exists for a file in scope, read it before the code (§2) — it orients, the code verifies.
 2. Implement the minimal version that works: no unrequested abstraction, no "for later" code.
 3. If the project has tests for the touched area, run them. If .md companions are enabled (`dev-workflow.json`), create/update the companion of each touched source file in the same pass.
 4. For every bug fix, produce red/green evidence:
