@@ -11,6 +11,13 @@
 #                             <!-- END GENERATED: roster -->. Everything outside
 #                             the markers is hand-written rationale and is never
 #                             touched.
+#   LEADERBOARD.html          the seat table between the markers
+#                             <!-- BEGIN GENERATED: leaderboard-roster --> and
+#                             <!-- END GENERATED: leaderboard-roster -->. Model
+#                             ids and efforts come from models.json; stage,
+#                             bench/date, score, cost and rationale come from
+#                             roster/fragments/leaderboard-seats.json. The page
+#                             header/footer outside the markers stay hand-written.
 #   roster/injected-preview.md  per global agent: the model:/variant:/# Model
 #                             family: lines init.sh injects at install time.
 #   review rung prompts       the text between the markers
@@ -34,7 +41,11 @@ MODELS_MD="$ROOT/roster/MODELS.md"
 PREVIEW_MD="$ROOT/roster/injected-preview.md"
 BEGIN_MARK='<!-- BEGIN GENERATED: roster -->'
 END_MARK='<!-- END GENERATED: roster -->'
+LEADERBOARD="$ROOT/LEADERBOARD.html"
+LB_BEGIN='<!-- BEGIN GENERATED: leaderboard-roster -->'
+LB_END='<!-- END GENERATED: leaderboard-roster -->'
 FRAGMENT="$ROOT/roster/fragments/review-checklist.md"
+LB_FRAGMENT="$ROOT/roster/fragments/leaderboard-seats.json"
 REV_BEGIN='<!-- BEGIN GENERATED: review-checklist -->'
 REV_END='<!-- END GENERATED: review-checklist -->'
 # Review rung prompts that carry the spliced reviewer checklist (repo-relative).
@@ -52,6 +63,8 @@ command -v jq >/dev/null 2>&1 || die "jq is required"
 [[ -f "$SRC_JSON" ]] || die "missing $SRC_JSON"
 jq -e 'type == "object"' "$SRC_JSON" >/dev/null 2>&1 || die "$SRC_JSON is not a JSON object"
 [[ -f "$FRAGMENT" ]] || die "missing $FRAGMENT"
+[[ -f "$LB_FRAGMENT" ]] || die "missing $LB_FRAGMENT"
+jq -e 'type == "object" and has("project") and has("global") and has("order")' "$LB_FRAGMENT" >/dev/null 2>&1 || die "$LB_FRAGMENT is not a seat-data object"
 
 # Exactly one BEGIN and one END marker in a target file: a missing or duplicated
 # marker would make the awk splice drop or duplicate the rest of the file. Fail closed.
@@ -63,6 +76,7 @@ check_markers() {
   [[ "$b" == 1 && "$e" == 1 ]] || die "$file must contain exactly one BEGIN and one END marker (found BEGIN=$b END=$e)"
 }
 check_markers "$MODELS_MD" "$BEGIN_MARK" "$END_MARK"
+check_markers "$LEADERBOARD" "$LB_BEGIN" "$LB_END"
 for t in "${REVIEW_TARGETS[@]}"; do check_markers "$ROOT/$t" "$REV_BEGIN" "$REV_END"; done
 
 # The roster names: every *.md in roster/global-agent (the files that install).
@@ -118,6 +132,70 @@ render_models_block() {
   done < <(agent_names)
 }
 
+# LEADERBOARD.html seat table: model id + effort derive from models.json; every
+# other cell is data in roster/fragments/leaderboard-seats.json, keyed by scope.
+# The fragment's "order" is the global row order of the committed HTML page.
+lb_field() {
+  jq -r --arg s "$1" --arg a "$2" --arg f "$3" '.[$s][$a][$f] // ""' "$LB_FRAGMENT"
+}
+
+check_lb_seats() {
+  local seat inst name found=0
+  local -a ordered=() installed=()
+  while IFS= read -r seat; do
+    jq -e --arg a "$seat" '.project[$a] | type == "object"' "$LB_FRAGMENT" >/dev/null 2>&1 \
+      || die "leaderboard-seats.json: missing project entry for '$seat'"
+  done < <(project_seats)
+  while IFS= read -r name; do installed+=("$name"); done < <(agent_names)
+  for name in "${installed[@]}"; do
+    jq -e --arg a "$name" '.global[$a] | type == "object"' "$LB_FRAGMENT" >/dev/null 2>&1 \
+      || die "leaderboard-seats.json: missing global entry for '$name'"
+  done
+  while IFS= read -r name; do ordered+=("$name"); done < <(jq -r '.order[]' "$LB_FRAGMENT")
+  [[ ${#ordered[@]} -eq ${#installed[@]} ]] \
+    || die "leaderboard-seats.json: order has ${#ordered[@]} seats, models.json ships ${#installed[@]} global agents"
+  for inst in "${installed[@]}"; do
+    found=0
+    for name in "${ordered[@]}"; do [[ "$name" == "$inst" ]] && found=1; done
+    [[ $found -eq 1 ]] || die "leaderboard-seats.json: order omits global agent '$inst'"
+  done
+}
+
+leaderboard_row() {
+  local scope="$1" seat="$2" model variant display stage label decided score cost why
+  model="$(jq -r --arg s "$scope" --arg a "$seat" \
+    'if $s == "project" then .[$a] else .global[$a] end | .model // ""' "$SRC_JSON")"
+  variant="$(jq -r --arg s "$scope" --arg a "$seat" \
+    'if $s == "project" then .[$a] else .global[$a] end | .variant // "default"' "$SRC_JSON")"
+  display="$model"
+  display="${display#fireworks-ai/accounts/fireworks/models/}"
+  display="${display#github-copilot/}"
+  display="${display#ai-gateway-misc/}"
+  stage="$(lb_field "$scope" "$seat" stage)"
+  label="$(lb_field "$scope" "$seat" label)"
+  decided="$(lb_field "$scope" "$seat" decided_on)"
+  score="$(lb_field "$scope" "$seat" score)"
+  cost="$(lb_field "$scope" "$seat" cost)"
+  why="$(lb_field "$scope" "$seat" why)"
+  printf '<tr><td class="stage">%s</td><td><code>%s</code> %s</td><td>%s <code>%s</code></td><td>%s</td><td class="num">%s</td><td class="num">%s</td><td class="why">%s</td></tr>\n' \
+    "$stage" "$seat" "$label" "$display" "$variant" "$decided" "$score" "$cost" "$why"
+}
+
+render_leaderboard_table() {
+  local seat
+  check_lb_seats
+  echo '<table>'
+  echo '<caption>Current seats — stage / rung / model &middot; effort / decision bench &middot; date / score / cost / rationale and fallback</caption>'
+  echo '<thead>'
+  echo '<tr><th>Stage</th><th>Seat (rung)</th><th>Model &middot; effort</th><th>Decided on</th><th class="num">Score</th><th class="num">$/task</th><th class="why">Why this seat — and fallback if it regresses</th></tr>'
+  echo '</thead>'
+  echo '<tbody>'
+  while IFS= read -r seat; do leaderboard_row project "$seat"; done < <(project_seats)
+  while IFS= read -r seat; do leaderboard_row global "$seat"; done < <(jq -r '.order[]' "$LB_FRAGMENT")
+  echo '</tbody>'
+  echo '</table>'
+}
+
 # roster/injected-preview.md : the injected lines as installed, per agent.
 render_preview() {
   local name model variant fam
@@ -157,14 +235,17 @@ splice() {
 }
 
 # generate OUT_DIR : write every generated artifact into OUT_DIR under the names
-# listed by artifact_pairs (MODELS.md is rebuilt from the committed copy,
-# replacing only the region between the markers).
+# listed by artifact_pairs (MODELS.md and LEADERBOARD.html are rebuilt from the
+# committed copies, replacing only the region between their markers).
 generate() {
-  local out="$1" block i=0 t
+  local out="$1" block lb_block i=0 t
   block="$(mktemp)"
+  lb_block="$(mktemp)"
   render_models_block > "$block"
+  render_leaderboard_table > "$lb_block"
   splice "$MODELS_MD" "$BEGIN_MARK" "$END_MARK" "$block" "$out/MODELS.md"
-  rm -f "$block"
+  splice "$LEADERBOARD" "$LB_BEGIN" "$LB_END" "$lb_block" "$out/LEADERBOARD.html"
+  rm -f "$block" "$lb_block"
   render_preview > "$out/injected-preview.md"
   for t in "${REVIEW_TARGETS[@]}"; do
     splice "$ROOT/$t" "$REV_BEGIN" "$REV_END" "$FRAGMENT" "$out/review-$i.md"
@@ -176,6 +257,7 @@ generate() {
 artifact_pairs() {
   local i=0 t
   echo "MODELS.md:$MODELS_MD"
+  echo "LEADERBOARD.html:$LEADERBOARD"
   echo "injected-preview.md:$PREVIEW_MD"
   for t in "${REVIEW_TARGETS[@]}"; do
     echo "review-$i.md:$ROOT/$t"
@@ -213,10 +295,11 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 generate "$tmp"
 cp "$tmp/MODELS.md" "$MODELS_MD"
+cp "$tmp/LEADERBOARD.html" "$LEADERBOARD"
 cp "$tmp/injected-preview.md" "$PREVIEW_MD"
 i=0
 for t in "${REVIEW_TARGETS[@]}"; do
   cp "$tmp/review-$i.md" "$ROOT/$t"
   i=$((i + 1))
 done
-echo "roster/build.sh: wrote ${MODELS_MD#$ROOT/}, ${PREVIEW_MD#$ROOT/} and ${#REVIEW_TARGETS[@]} review prompt(s)"
+echo "roster/build.sh: wrote ${MODELS_MD#$ROOT/}, ${LEADERBOARD#$ROOT/}, ${PREVIEW_MD#$ROOT/} and ${#REVIEW_TARGETS[@]} review prompt(s)"
