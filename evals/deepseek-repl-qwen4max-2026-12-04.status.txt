@@ -1,7 +1,0 @@
-# campaign deepseek-repl-qwen4max-2026-12-04 date=2026-12-04 budget_usd=3.50 start_ms=1796372660424 jobs=5
-09:27:39 001 D/fireworks-ai/accounts/fireworks/models/qwen4-max/high/a1 ok spent=0.1813 recorded=0.1813 estimated_misc=0.0000 (estimated)
-09:35:35 002 D/fireworks-ai/accounts/fireworks/models/qwen4-max/max/a1 ok spent=0.5453 recorded=0.5453 estimated_misc=0.0000 (estimated)
-09:36:24 003 IR/fireworks-ai/accounts/fireworks/models/qwen4-max/high/a1 ok spent=0.6468 recorded=0.6468 estimated_misc=0.0000 (estimated)
-09:37:21 004 IR/fireworks-ai/accounts/fireworks/models/qwen4-max/max/a1 ok spent=0.7511 recorded=0.7511 estimated_misc=0.0000 (estimated)
-09:41:21 005 I2-RG4/fireworks-ai/accounts/fireworks/models/qwen4-max/-/a1 ok spent=1.0663 recorded=1.0663 estimated_misc=0.0000 (estimated)
-# done spent=1.0663 recorded=1.0663 estimated_misc=0.0000 (estimated) budget_usd=3.50

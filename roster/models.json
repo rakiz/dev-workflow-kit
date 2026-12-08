@@ -98,7 +98,7 @@
     }
   },
   "prices": {
-    "_note": "reserved — consumed by the usage recorder (P1 item 7): dwk/stats.mjs reads the per-model rates below for est. cost. Rates are null until the owner or a catchup run fills them; a null rate prints $?, never a silent 0. checked = date of the last check; refresh at each catchup (newest evals/<date>/).",
+    "_note": "reserved — consumed by the usage recorder (P1 item 7): dwk/stats.mjs reads the per-model rates below for est. cost. Rates are null until the owner or a catchup run fills them; a null rate prints $?, never a silent 0. checked = date of the last check; refresh at each catchup from the ai-model-bench repository (https://github.com/rakiz/ai-model-bench), its newest campaign data.",
     "github-copilot/claude-haiku-5.5": {
       "in": null,
       "out": null,

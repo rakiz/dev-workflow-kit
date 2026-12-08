@@ -4,9 +4,8 @@
 #   scripts/release.sh [--version X.Y.Z]
 #
 # What it does:
-#   1. refuses unless the work tree is clean, except the two known owner
-#      leftovers (evals/COMPARATORS.md, evals/preflight.sh) — a release is cut
-#      from committed state only;
+#   1. refuses unless the work tree is clean — a release is cut from committed
+#      state only;
 #   2. runs the gates: init.sh --self-check, roster/build.sh --check,
 #      scripts/smoke.sh;
 #   3. prints the release steps for VERSION, CHANGELOG and the tag, with the
@@ -37,15 +36,15 @@ CUR="$(tr -d '[:space:]' < VERSION)"
 FAILED=0
 
 echo "== 1. tree state"
-# porcelain lines: "XY path". Everything except the two known leftovers refuses.
-dirty="$(git status --porcelain | grep -v -e ' evals/COMPARATORS.md$' -e ' evals/preflight.sh$' || true)"
+# porcelain lines: "XY path". Any uncommitted change refuses.
+dirty="$(git status --porcelain)"
 if [[ -n "$dirty" ]]; then
   echo "  REFUSED: the work tree has uncommitted changes (commit or stash them first):" >&2
   printf '%s\n' "$dirty" | sed 's/^/    /' >&2
   echo "release.sh: NOT ready — commit or stash the changes above, then re-run (gates skipped)."
   exit 1
 else
-  echo "  ok    clean (apart from the known evals/ leftovers)"
+  echo "  ok    clean"
 fi
 
 echo "== 2. gates"

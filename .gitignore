@@ -5,8 +5,8 @@ __pycache__/
 # Owner scratch: journal, backlog, media (private until triaged; never tracked)
 scratch/
 
-# Kit-local, untracked (owner-only command files)
-evals/*.poller.hb
+# Kit-local, untracked (owner-only command files and stale eval heartbeats)
+*.poller.hb
 .opencode/
 
 # Owner journal: disposition is P3 (split, remainder to scratch/); never publish

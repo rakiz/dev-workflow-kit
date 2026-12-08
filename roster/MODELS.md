@@ -88,9 +88,13 @@ quality is recovered by review and escalation, not by expensive generation.
 
 ## Eval 2026-09-29 — full matrix (basis for the choices below)
 
-Full protocol, seeded tasks, logs and per-task rankings:
-`evals/2026-09-29/RESULTS.md` (9 models x 4 tasks, 45 runs,
-objective scoring against seeded defects). Standing decision rule that came
+The eval corpus and methodology moved to [ai-model-bench](https://github.com/rakiz/ai-model-bench);
+`ai-model-bench:<path>` below means a path in that repository's eval corpus.
+
+Full protocol, seeded tasks, logs and per-task rankings: the 2026-09 campaigns
+are folded into `ai-model-bench:EVALS-AGGREGATE.md` (9 models x 4 tasks,
+45 runs, objective scoring against seeded defects); the 2026-09* raw dirs are
+retired (kit git history only). Standing decision rule that came
 out of it: **price beats speed** — when two models sit in the same quality
 tier, the cheaper one takes the role, and effort variants that keep quality
 while cutting cost are applied (review runs at the cheapest effort that
@@ -108,7 +112,8 @@ Per-task cost ladders (each rung = a quality tier up):
 
 `deepseek` re-baselined 2026-09-30 after a Fireworks effort-mapping fix
 (default effort = new `high`): $0.033 4-task, quality equal, default kept —
-`evals/2026-09-30-deepseek-effort/`.
+folded into `ai-model-bench:EVALS-AGGREGATE.md` (2026-09* raw dirs
+retired, kit git history only).
 
 Hard-won facts worth re-reading before any swap: effort at `low` on a Claude
 model means fewer tool calls — it skips reading code and then hallucinates
@@ -137,10 +142,10 @@ family ≠ producer family). Current pairing, per `models.json`: impl
 `claude-haiku-5.5` (claude) → review `minimax-m3p1-flash` `medium` (minimax);
 claude → minimax satisfies it.
 
-History: the 2026-10-07 eval (`evals/2026-10-07-haiku-5.5/` if present, see
-`EVALS.md`) measured haiku `default` in the review role — 3/3 seeded defects at
-$0.0063 per 4-task run. Haiku is no longer the review model; the cost and
-recall numbers above are that eval's, not the current seat's.
+History: the 2026-10-07 eval (folded into `ai-model-bench:EVALS-AGGREGATE.md`,
+raw dir retired) measured haiku `default` in the review role — 3/3 seeded
+defects at $0.0063 per 4-task run. Haiku is no longer the review model; the
+cost and recall numbers above are that eval's, not the current seat's.
 
 ### explore — `ai-gateway-misc/fw-deepseek-v4.1-flash` (family: deepseek)
 
@@ -151,7 +156,7 @@ this as well as models many times its price.
 ### design-review — `fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash` (family: minimax, variant: medium)
 
 Critiques an approach before code is written. Runs rarely. Rostered 10-23 after
-the full grid (`evals/2026-10-23/RESULTS.md`) showed M3 stable across 3
+the full grid (`ai-model-bench:2026-10-23/RESULTS.md`) showed M3 stable across 3
 confirmation runs at 10/10 avg @ $0.0082, replacing the old deepseek flash
 (9/10 @ $0.0076 — ~+8%, +1 flaw category, no delegation at `medium`).
 Minimax is a lineage distinct from impl's claude (`claude-haiku-5.5`), so the
@@ -181,7 +186,7 @@ cheaper per MTok catalog and −20% measured on a T2 run (commit 06bed70
 rationale). Exceptions: qwen stays `fireworks-ai` direct (the gateway carries
 no FW-Qwen), and the non-flash glm-5.3 was not routed (gateway catalog price
 $1.14/$3.58 — verify against `fireworks-ai` direct before ever switching it).
-Eval costs in `evals/` and `EVALS.md` keep their eval-day provider labels —
+Eval costs in `ai-model-bench:EVALS-AGGREGATE.md` keep their eval-day provider labels —
 they are historical records.
 
 ## Global roster (session agents) — the 4-tier grid
@@ -190,7 +195,8 @@ The session roster is a 2D grid: **function** (design / design-review /
 code / code-review / mech, plus orchestration = the session's default model, not an
 agent) x **tier** (`cheap-` = bulk work, `strong-` = escalation, `-alternative`
 = stronger + fresh family, `-alternative2` = terminal rung before human).
-Eval basis and per-task cost ladders: `evals/2026-09-29/RESULTS.md`.
+Eval basis and per-task cost ladders: `ai-model-bench:EVALS-AGGREGATE.md`
+(2026-09 campaigns folded there; raw dirs retired).
 
 Two rules bind the whole grid:
 
@@ -207,14 +213,14 @@ Two rules bind the whole grid:
 | Function \ tier | cheap | strong | alternative | alternative2 |
 |---|---|---|---|---|
 | design (producer) | `cheap-design` **haiku `medium`** (v2 11-17: glm scored ≤1/11 on D at every effort — the H3 false-contract FP −3 every round; haiku `medium` D 7 @ ~$0.02) | `strong-design` **1017 `high`** (v2: D 8.25/11 — the best design authoring outside opus — @ $0.12/task; was s5.5 `high`, D 7 @ $0.40–1.26) | `strong-design-alternative` **s5.5 `high`** (final 11-19, re-folded 11-20: D 8.4/11 = clean re-fold 8 + H4 fold v3 +0.4; 4 runs 7.5;DNF;8.5;8.5, 30-min watchdog required — @ $0.83/task; replaces hydrogen `high`, D 5.5 — below the cheap tier, haiku medium 8.08; terra = documented fallback) | `strong-design-alternative2` opus |
-| design-review | `cheap-design-review` **M3.1 `medium`** (10-23 confirmation: 10/10 avg 3 runs @ $0.0082, replaces old deepseek flash 9/10 @ $0.0076 — same price, +1 category) | `strong-design-review` **M3.1 `xhigh`** (v2: DR2 11.5/14 with 4 executed proofs @ $0.03/task — the best design review measured; was 1017 `medium`, DR2 5.5. Dual rung with `cheap-design-review` — SPOF accepted, fallback argon `high` → opus) | `strong-design-review-alternative` argon `high` | **vacant → STOP** (`strong-design-review-alternative2` deleted in P0; the ladder stops at the alternative, then human. grok-4.7 measured DR2 7.5 vs argon `high` 9.5 on 2026-11-23 — tested and kept out, see `evals/grok-confirm-2026-11-23.status.txt`) |
+| design-review | `cheap-design-review` **M3.1 `medium`** (10-23 confirmation: 10/10 avg 3 runs @ $0.0082, replaces old deepseek flash 9/10 @ $0.0076 — same price, +1 category) | `strong-design-review` **M3.1 `xhigh`** (v2: DR2 11.5/14 with 4 executed proofs @ $0.03/task — the best design review measured; was 1017 `medium`, DR2 5.5. Dual rung with `cheap-design-review` — SPOF accepted, fallback argon `high` → opus) | `strong-design-review-alternative` argon `high` | **vacant → STOP** (`strong-design-review-alternative2` deleted in P0; the ladder stops at the alternative, then human. grok-4.7 measured DR2 7.5 vs argon `high` 9.5 on 2026-11-23 — tested and kept out, see `ai-model-bench:grok-confirm-2026-11-23.status.txt`) |
 | code (impl) | `cheap-code` **haiku `default`** (v2: I2 7.5/14 vs glm's 5.5, at ~$0.02/task vs $0.03; RG4 2-family panel: 11.75/14 — gate 1 fails, see RESULTS §7.1. ⚠ Cliff: haiku prompts >100k tokens pay 5× — keep impl briefs under 90k; fallback 1017 `medium`) | `strong-code` **M3.1 `xhigh`** (v2 swap, owner vote 11-18: I2 7.04/14 @ $0.03/task (re-folded 11-20 from 7.67) — a TIE with s5.5 `high` 7.75 (gap 0.71, inside the 1.5 MDE); the tie rule keeps the rung on price, 13× cheaper. RG4 2-family panel: 13.0/14 (the strong tier's best price/point; ties haiku-high 13.5 and opus 13.5 inside the MDE — the price keeps the rung). Third minimax rung — SPOF accepted by owner, fallback for the DR rungs: carbon `high`) | `strong-code-alternative` **haiku `high`** (final 11-19: I2 8.83/14 @ ~$0.15/task — the capability step above cheap-code (RG4 11.75); sonnet `high` left the code ladder for strong-design-alternative; fallback opus) | `strong-code-alternative2` opus |
 | mech (small mechanical edits) | `cheap-mech` deepseek | — | — | — |
 | code-review | `cheap-review` **M3.1 `xhigh`** (final 11-19: IR 4.33 bonus-inclusive, clean 3/3 runs @ $0.014 — gates fail silently, so floor recall is the protection; glm `low` left review at 2.5 and is documented as the lineage-legal fallback reviewer for deepseek/gemini-produced work only) | `strong-review` **s5.5 `medium`** (final 11-19: IR 4.75 — 4 valid runs 5;5;4;5 @ $0.09 — a fresh family vs the minimax floor it escalates from) | `strong-review-alternative` **1017 `high`** (final 11-19, new holder: IR 3.62 bonus-inclusive @ $0.016 — the lineage-legal fallback rung: deepseek reviews claude/glm/minimax-produced work) | `strong-review-alternative2` qwen `xhigh` (IR 4.0 — 2 runs 4;4, misses seeded-3 both runs) |
 | orchestration | session default model: glm — the user's configured default model; **pin `max`** (owner 2026-11-23, superseding the old `high` pin: O **8/8** unanimous — minimax 8, sonnet 8, no divergence, hall=0, red baseline pinned — at **$0.007/task = same cost as high** ($0.005), the vendor-DEFAULT and vendor-recommended coding effort; the 7→8 gap is under the O noise band, so this is a free upgrade on a tie, not a quality claim; **stability confirmed ×3 same day** (2026-11-23 confirmations: runs 8;7;7 conservative panel scores, means 8;7;7.5, hall=0 ×6 readings, red baseline caught every run, delivery 3/3 at $0.0056–0.0073/task; 2 operator-error DNFs $0 — model id dashes-vs-dots, not a provider issue); high stays the measured fallback: T1 PASS @ `high` $0.0050, PARTIAL @ `low`); recommended route: the AI Gateway id (`ai-gateway-misc/fw-glm-5.3-flash`, same model as fireworks direct at −18.6% catalog price — the session config is per-machine, outside the kit) | switch session model to s5.5 `high` | opus — only if the task already crossed design+impl strong rungs | — |
 
 **Roster v2 (owner-validated 2026-11-17)** — six seats changed on the
-bench-v3 full-grid evidence (`evals/2026-11-16/grid2-scores.csv`, cell-level
+bench-v3 full-grid evidence (`ai-model-bench:2026-11-16/grid2-scores.csv`, cell-level
 source of truth): `cheap-code` glm→**haiku** `default` (I2 7.5 vs 5.5,
 cheaper), `cheap-review` haiku→**glm** `low` (forced lineage swap: impl and
 review can no longer both be claude-family), `cheap-design` glm→**haiku**
@@ -226,7 +232,7 @@ is REFUTED for review rungs — IR 1–2 FP/run — keep it off review seats).
 The hard rule is unchanged: **impl and review are never the same family**.
 
 **Roster final (owner-validated 2026-11-19)** — five seats changed on the
-grid2 panel evidence (`evals/2026-11-16/grid2-scores.csv`, cell-level source
+grid2 panel evidence (`ai-model-bench:2026-11-16/grid2-scores.csv`, cell-level source
 of truth; confirmation runs r91–r94, m83/m84):
 
 1. `cheap-review` glm `low` → **minimax `xhigh`** (IR 4.33 bonus-inclusive,
@@ -272,7 +278,8 @@ scopes sync independently (`--update` vs `--update --global`).
 Abbreviations (`models.json` model values): s5.5 = claude-sonnet-5.5, sol = gpt-6.1-sol (off the roster 10-26 — dominated by terra), opus = claude-opus-5.5, grok = grok-4.7, glm = glm-5p3-flash (gateway id: fw-glm-5.3-flash), qwen = qwen3p8-2p4t-a95b, pro = deepseek-v4-pro (OFF roster 11-16: old gateway id dead AND reported direct-Fireworks equivalent probed 404 — restore only when an id actually resolves), argon = gemini-4-argon, hydrogen = gemini-4-hydrogen, 1017 = deepseek-v4p1-flash-1017 (fireworks direct), M3.1 = minimax-m3p1-flash, terra = gpt-6.1-terra.
 
 Eval 2026-09-30 addendum — qwen and pro join as the 7th/8th families
-(`evals/2026-09-30-qwen3p8/`, `evals/2026-09-30-deepseek-v4-pro/`): qwen
+(folded into `ai-model-bench:EVALS-AGGREGATE.md`; 2026-09* raw dirs
+retired, kit git history only): qwen
 `xhigh` is the best review ever measured here (3/3 seeded + 2 bonus defects,
 each proven by executed snippets, $0.151 — grok's 3/3+2 without proofs was
 $0.200); pro `high` matches qwen-tier design-review (10/10 seeded flaw
@@ -280,7 +287,7 @@ categories at `none`/`high`, $0.047–0.058 vs grok's $0.085). Effort facts:
 qwen `xhigh` pays for itself on review/T1 only; pro `max` never pays
 (shallower T4 than `none` at equal price). Both models kept while
 accessible; **grok is the documented fallback for both `alternative2`
-rungs**: MongoDB's managed-settings draft (`10gen/mongocode`) whitelists pro
+rungs**: the team's internal managed-settings draft whitelists pro
 but not qwen, so when the managed layer lands on a machine,
 swap `strong-review-alternative2` back to grok.
 
@@ -289,7 +296,7 @@ Eval 2026-10-14 addendum — gemini-4-argon `high` takes the
 9/10 average over 2 runs (10, 8) at ~$0.09/task vs s5.5's ~$0.13 — rung
 swap, one more distinct lineage in the cross-review chain.
 
-2026-11-25 maxfill: effort `max` measured (5 benches, 2-family panel) — 1017: ≈ its `high` everywhere, no re-seat; minimax: non-monotone (D 8.5/11 best measured at $0.149/task, I2-RG4 2.0/14 collapse, DR2 7.5) — seats unchanged, detail evals/2026-11-25/RESULTS.md.
+2026-11-25 maxfill: effort `max` measured (5 benches, 2-family panel) — 1017: ≈ its `high` everywhere, no re-seat; minimax: non-monotone (D 8.5/11 best measured at $0.149/task, I2-RG4 2.0/14 collapse, DR2 7.5) — seats unchanged, detail ai-model-bench:2026-11-25/RESULTS.md.
 
 ### Escalation semantics
 
@@ -301,7 +308,7 @@ state what a human must decide.
 
 Eval-backed highlights: glm `high` reviews claude diffs 3/3+4 at $0.008 (the
 grid's best deal — eligible because it reviews claude, never glm); haiku 5.5
-`default` is now the review floor (eval 2026-10-07 — see `EVALS.md`); kimi-k3 is design/impl-capable but
+`default` is now the review floor (eval 2026-10-07 — see `ai-model-bench:EVALS-AGGREGATE.md`); kimi-k3 is design/impl-capable but
 2/3 as a reviewer — never a code-review role; design-review is scored
 separately; terra and fable-5.1 are out (dominated / too expensive). A cheap
 reviewer does miss things (2/3 models exist) and will
@@ -351,7 +358,7 @@ scale, so check the `variant:` line manually.
   `low` PASS $0.0063 (1 run); T1 orchestration — `high` PASS $0.0050 vs
   `low` PARTIAL. But effort is non-monotone on T3/T4: `high` degrades
   (T3 2 FP vs low's 0; T4 6/10 vs 8/10), so cheap-design and any review/
-  design-review use stay on `low` (`evals/2026-10-16/RESULTS.md` §T2).
+  design-review use stay on `low` (`ai-model-bench:2026-10-16/RESULTS.md` §T2).
 
 ## Replacing a model
 

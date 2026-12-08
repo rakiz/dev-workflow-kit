@@ -41,7 +41,7 @@ as written.
 
 - **Package names**: lowercase, single-word when possible, no underscores or
   camelCase (`store`, `ingest`, `logv2` — never `mongoStore` or
-  `evergreen_ingest`). The package name is what callers type every day; the
+  `ci_ingest`). The package name is what callers type every day; the
   type name does not repeat it (`store.Store` is acceptable Go idiom, but
   prefer a concrete noun: `store.Ledger`, `ingest.Task`).
 - Identifiers are `MixedCaps` (Go never uses snake_case for names): exported
@@ -215,7 +215,7 @@ comment says which:
   per rule, not one test per case.
 - Stub the external world: a fake `Fetcher` injected via constructor, a
   `httptest.Server` for HTTP, a temp dir for the store — never a real
-  Evergreen, never the network.
+  CI system, never the network.
 - Cross-repo formats are pinned byte-exact: a **golden-fixture** test decodes
   the contract's own example file and asserts the exact result
   (`testdata/*.golden`, updated only with `go test -update`-style intent).

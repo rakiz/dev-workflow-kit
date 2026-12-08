@@ -2,6 +2,8 @@
 
 > Status: FULLY DISPOSITIONED (2026-11-23) — §2 (previously shipped, 86851d8), §1+§3 (2106ef5), §5 (384a849), §6 (2a75536, with user amendment: kit-workflow retro proposals are self-contained extractable blocks); §7 skipped by owner decision; §4 and §8 MOVED to `BACKLOG-external-ideas.md` (Part C, owner decision 2026-11-23 — nothing here remains open). Implementation commits may have reordered/adapted wording — the shipped files are authoritative, not this plan.
 
+Eval paths below use `ai-model-bench:<path>` for paths in the ai-model-bench repository's eval corpus.
+
 ## Provenance
 
 Findings distilled from a cross-lineage design review (2026-10-07) of three
@@ -174,14 +176,14 @@ team-lead — the authoritative-file vs notification-hint pattern only.
 
 ## 4. Workflow-protocol regression suite (ADAPT)
 
-**Source idea**: team-lead `evals/sim/` — scripted scenario suite for a
+**Source idea**: team-lead `ai-model-bench:sim/` — scripted scenario suite for a
 SKILL (verified working: 11 tests, 16 good/bad pairs, deterministic per
 seed).
 
-**Gap in the kit today**: `evals/` benchmarks models (plans, repair, review,
+**Gap in the kit today**: `ai-model-bench:` benchmarks models (plans, repair, review,
 critique). Nothing tests the **execution of the Markdown workflow itself**.
 
-**Change**: add `evals/workflow-sim/`:
+**Change**: add `ai-model-bench:workflow-sim/`:
 
 - JSON fixtures + invariants; independent good/bad action scripts; permissive
   sandbox filesystem; ordered event history; separate grader script
@@ -374,11 +376,11 @@ Definition of done per item — an executable gate plus prose review:
   mirrored everywhere the kit repeats them (roster counterparts where
   applicable, noted per item). This replaces the vague "the existing eval
   suite still passes".
-- **Model evals stay separate**: `evals/run-eval.sh` campaigns are explicit,
+- **Model evals stay separate**: `ai-model-bench:run-eval.sh` campaigns are explicit,
   separately authorized paid runs — they are NOT part of the per-item gate.
 - **README updates**: the README's Structure and templates sections are
   updated in the same item whenever `templates/optional/` is added, and
-  `evals/README.md`'s index whenever `evals/workflow-sim/` is added.
+  `ai-model-bench:README.md`'s index whenever `ai-model-bench:workflow-sim/` is added.
   (`EVALS.md` is a model-results summary and is NOT touched by this plan.)
 - **Release step**: a single VERSION bump + git tag at the END of the
   series, only with user approval — not per item. Per-item bumps are

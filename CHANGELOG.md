@@ -15,8 +15,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - Roster overhaul from the 2026-12-04 eval campaign (115 runs, 17 models × 5 benches, ~$14;
-  panel-scored per `evals/2026-12-04/SCORER-SPEC.md`, medians on divergent cells; full grid and
-  before/after in `evals/2026-12-04/ROSTER-PROPOSAL.md`): deepseek is gone (`fw-deepseek-v4.1-flash`
+  panel-scored per `ai-model-bench:2026-12-04/SCORER-SPEC.md`, medians on divergent cells; full grid and
+  before/after in `ai-model-bench:2026-12-04/ROSTER-PROPOSAL.md`): deepseek is gone (`fw-deepseek-v4.1-flash`
   and `deepseek-v4p1-flash-1017` retired by the provider) and haiku leaves the volume-impl seat
   (its measured production price is $0.078/MTok blended — x8 its advertised rate, 95% of the bill
   past the 100K cliff). New seats: hy4-flash on explore/cheap-mech/cheap-code/small_model and
@@ -42,7 +42,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Leaderboard gains a context-pricing chart (per-model implied $/MTok by context size, production
   telemetry, from recorded requests, not invoices; admitted-alias and excluded models footnoted;
   haiku's 100K price step confirmed at x5.0; routing policy stated as our rule). The usage-distribution
-  observations live in EVALS.md, not the leaderboard. `verify-charts.py` regenerates the section from the
+  observations live in EVALS-AGGREGATE.md, not the leaderboard. `verify-charts.py` regenerates the section from the
   TSV, pins golden medians, and fails if a usage statistic appears in the section.
 
 ## [0.9.5] - 2026-11-28
@@ -296,7 +296,7 @@ numbers, +3,187 lines) replays at ~5 dispatches under these rules at equal quali
 
 ### Verified (A1-A5 plugin probe, 2026-11-27, opencode 1.19.6)
 The raw evidence is in [docs/history/2026-11-27-usage-probe/](docs/history/2026-11-27-usage-probe/VERDICT.md)
-(moved from `evals/` in this release; it is a kit verification record, not an eval).
+(moved out of the eval corpus in this release; it is a kit verification record, not an eval).
 - A1 cost populated: holds on `github-copilot` and `ai-gateway-misc`. No estimate needed.
 - A2 `mode` equals the agent name: holds.
 - A3 completion fires once: does **not** hold. `message.updated` fires about three times

@@ -4,6 +4,8 @@ Status: PROPOSAL, nothing implemented. Written 2026-11-25 against kit commit `1b
 Companion contract: [AUTONOMOUS-RUN.md](AUTONOMOUS-RUN.md) (untracked draft of today; this
 proposal references its sections and does not restate them).
 
+Eval paths below use `ai-model-bench:<path>` for paths in the ai-model-bench repository's eval corpus.
+
 ## 0. Goal and scope
 
 **Goal (verifiable):** an owner can hand over a bounded task and receive either a
@@ -38,7 +40,7 @@ Store checks run today against `~/.local/share/opencode/opencode.db` (53 GB):
 | Top 10 sessions = 49% of spend; 120 ended on an unanswered owner message; 17 "reprise" sessions = $208 | owner-reported, NOT re-verified here |
 | A metadata-review session $0.35 parent -> $5.65 with children (16x); an unmanaged solo project session $1.95 -> $23.79, one opus child $8.93 | owner-reported, consistent with AUTONOMOUS-RUN.md §5 |
 | maxfill: probe->launch->monitor for 10 arms; 15-min wall watchdog killed a self-repairing arm | AUTONOMOUS-RUN.md §5 journal |
-| maxfill = $0.45 for 10 arms (2 watchdog timeouts: DR2 @900s, D @1800s — the D arm never finished within 30 min, a real slow-at-max signal) | `evals/maxfill-2026-11-25.status.txt` (untracked): final line `# done spent=0.4466` (the `spent=` values are a running total, not per-arm; last value = campaign total); arm 008 DR2 and arm 010 D are `timeout`. The earlier "$0.34 for 9 arms" and "$2.64" readings are withdrawn: summing the cumulative values was a misreading |
+| maxfill = $0.45 for 10 arms (2 watchdog timeouts: DR2 @900s, D @1800s — the D arm never finished within 30 min, a real slow-at-max signal) | `ai-model-bench:maxfill-2026-11-25.status.txt` (untracked): final line `# done spent=0.4466` (the `spent=` values are a running total, not per-arm; last value = campaign total); arm 008 DR2 and arm 010 D are `timeout`. The earlier "$0.34 for 9 arms" and "$2.64" readings are withdrawn: summing the cumulative values was a misreading |
 
 Owner-reported, not re-verified: the "23 sessions >5x parent cost" and "6 sessions >15x"
 figures. A plain children/parent cost ratio over the store does not reproduce them, so
@@ -73,7 +75,7 @@ Each gap: evidence, the v2 change, the file it lives in.
      verified) has no per-session cost cap in its CLI surface (`opencode --help` lists
      `stats` and `export`, no cap flag; owner-reported that no cap exists). The enforceable
      mechanism is a **store-poller**, the same fail-closed pattern as the eval runner
-     (`evals/run-eval-v4.sh:14-20`, `:50`; `run-eval-v6.sh:7-12`, `:70`): a background
+     (`ai-model-bench:run-eval-v4.sh:14-20`, `:50`; `run-eval-v6.sh:7-12`, `:70`): a background
      process reads the store every N minutes (proposed N = 5, as in the runner), sums cost
      over the session tree via `session.parent_id`, and TERMs a child whose subtree cost
      exceeds its cap (same kill path as the eval runner's `kill_arm`, `run-eval-v4.sh:123`).
@@ -221,13 +223,13 @@ Each gap: evidence, the v2 change, the file it lives in.
   Promoted from optional to v2 priority: the cheap seats are saturated on the current
   benches, and the delivery layer (G11) was never measured. The autonomy bench is the
   measurement for that layer. Cost is still the reason it was optional; the owner accepts it.
-  **Relation to the existing protocol:** `evals/PROTOCOL.md` §7 (lines 257-268) already
+  **Relation to the existing protocol:** `ai-model-bench:PROTOCOL.md` §7 (lines 257-268) already
   mandates a "Smoke A/B" (line 268) for the next campaign, and it measures the ROI of
   models. The autonomy bench measures a different object (the supervisor loop, not the
   model), so it is NOT folded into Smoke A/B. Required protocol amendment: add a new
   pre-registered §7 requirement "Autonomy bench", with its own fixture, scoring axes
   (stall detection, cap adherence, DNF recording) and its own budget line.
-- **Files (if approved):** `evals/` new bench spec; `evals/PROTOCOL.md` §7 amendment (above).
+- **Files (if approved):** `ai-model-bench:` new bench spec; `ai-model-bench:PROTOCOL.md` §7 amendment (above).
 
 ### G9 — roster maintenance: a vacated rung stayed mapped
 
@@ -290,7 +292,7 @@ Each gap: evidence, the v2 change, the file it lives in.
 ### G11 — delivery reliability and owner attention are never measured
 
 - **Evidence (maxfill, 2026-11-25; campaign records are the status files, untracked):**
-  the primary run `evals/maxfill-2026-11-25.status.txt` has 10 arm launches, 8 `ok`, 2
+  the primary run `ai-model-bench:maxfill-2026-11-25.status.txt` has 10 arm launches, 8 `ok`, 2
   `timeout` (arm 008 DR2 at the 900s wall, arm 010 D at the 1800s wall). Arm 005 (D,
   deepseek-1017) is `ok` in the status file but is a DNF: its log writes a `no-report`
   marker ("no assistant text found ... no-report marker written",
@@ -303,7 +305,7 @@ Each gap: evidence, the v2 change, the file it lives in.
   launched). First-pass delivery: **7/10 = 70%** (primary run: 8 `ok` minus the no-report
   arm 005). The owner's
   figures (12 launches, 2 DNF re-runs, 15 scoring sessions for 14 TSVs, ~85% first pass)
-  DO NOT reproduce from these files; the TSV count was not located under `evals/`. Pending
+  DO NOT reproduce from these files; the TSV count was not located under `ai-model-bench:`. Pending
   owner reconciliation, the counts above are the ones this proposal uses.
 - **Historical record (owner-reported, not re-audited here):** 4/4 null gemini arms, dead
   haiku-max sessions, degenerate nemotron loops, a silently-dead gateway id.
@@ -326,7 +328,7 @@ Each gap: evidence, the v2 change, the file it lives in.
      owner-intervention count per task, recorded per arm alongside score and price.
   2. **Re-run tax:** each arm records every launch it needed, and the summed cost of the
      launches (the re-run tax), not only the final run's cost.
-  3. **Extend the ops layer:** `evals/build-ops.py` already computes `delivered` per run
+  3. **Extend the ops layer:** `ai-model-bench:build-ops.py` already computes `delivered` per run
      (its docstring lists the sources: `grid2-run-scores.tsv`, `opencode.db`). Extend it with
      per-task launch count, re-run tax and intervention count. Intervention source (to be
      verified before relying on it): user-role messages in the session tree of the arm
@@ -335,7 +337,7 @@ Each gap: evidence, the v2 change, the file it lives in.
      delivery rate and the re-run tax next to the score. A seat whose first-pass rate is
      below a threshold is not promoted on score alone (threshold: owner decision, proposed
      80% as the floor, D9).
-- **Files:** `evals/build-ops.py` (extend the output columns); `evals/PROTOCOL.md` §5 (the
+- **Files:** `ai-model-bench:build-ops.py` (extend the output columns); `ai-model-bench:PROTOCOL.md` §5 (the
   seat rules gain the delivery and intervention criteria; §5 is the Étape 0 rules section
   today, lines 115-222); `roster/MODELS.md` (a decision template for seat changes does NOT
   exist yet, verified: MODELS.md has none; v2 creates it, with the delivery fields required).
@@ -348,10 +350,10 @@ Each gap: evidence, the v2 change, the file it lives in.
   auto-rejected even under `--auto`); (3) a python heredoc rejected; (4-5) two relaunches of
   the same failures. Owner-reported: opencode ABORTS the whole run on any permission
   rejection, and `--auto` does not cover external directories. Not verified against 1.19.6 here.
-- **Repo fact:** the kit already solved this for held-out benches. `evals/run-eval-v6.sh:4-5`
+- **Repo fact:** the kit already solved this for held-out benches. `ai-model-bench:run-eval-v6.sh:4-5`
   copies the fixture outside the sandbox and runs each arm under sandbox-exec, with per-arm
   `XDG_*` / `HOME` / `TMPDIR` and no `auth.json`. Guards live in the filesystem, not in prompts.
-  The launch gate `evals/preflight.sh:31-48` checks that declared `--path`s sit under `--dir`,
+  The launch gate `ai-model-bench:preflight.sh:31-48` checks that declared `--path`s sit under `--dir`,
   but it runs once at launch: it cannot see a read the agent chooses mid-run, a heredoc, or a `cd`.
 - **v2 change:**
   1. **Born allow-listed.** The launch fixes the permission profile before the first tool call:
@@ -377,9 +379,9 @@ Each gap: evidence, the v2 change, the file it lives in.
      mid-run. Reads the brief does not name fall under item 3.
 - **Lives in:** the supervisor loop (AUTONOMOUS-RUN.md §7, loop paragraph, line 148; the
   supervisor script does not exist yet, per the §5 journal next step); the pre-flight
-  (AUTONOMOUS-RUN.md §8, `evals/preflight.sh`); the run-harness pattern (`evals/holdout-harness/`,
+  (AUTONOMOUS-RUN.md §8, `ai-model-bench:preflight.sh`); the run-harness pattern (`ai-model-bench:holdout-harness/`,
   `run-eval-v6.sh`, reused as-is, not modified per D7).
-- **Files:** `evals/preflight.sh` (extend for named reads and external dirs). §8 R1(d) has
+- **Files:** `ai-model-bench:preflight.sh` (extend for named reads and external dirs). §8 R1(d) has
   no mechanical check yet. `roster/global-skill/scratch-workflow/SKILL.md`
   (headless profile, G6 item 4). Git shim location: D10.
 - **Risks:** sandbox-exec is macOS-only (run-eval-v6 is darwin-only today); a Linux run needs
@@ -523,7 +525,7 @@ Evidence in brackets. Tick what you decide to remove; nothing is removed by this
       README.md:236). Fate under G10: the C++ templates are **merged into the global `cpp`
       layer (cpp23 as its sub-base), then the per-project copies become obsolete**; `python`
       and `go` move to the same global layer. Nothing is deleted before D8 is decided.
-- [ ] `evals/run-eval.sh` — confirmed absent (`ls evals/run-eval.sh`: no such file), yet
+- [ ] `ai-model-bench:run-eval.sh` — confirmed absent (`ls ai-model-bench:run-eval.sh`: no such file), yet
       README.md:146 still lists it. The README line is removed by M10; nothing to delete.
 - [ ] Duplicate `RULES.md` opt-in path — README.md:37 and :184. Keep only if you use it.
 
@@ -542,7 +544,7 @@ Evidence in brackets. Tick what you decide to remove; nothing is removed by this
 | M9 | `roster/global-agent/strong-design-review-alternative2.md` (delete), `README.md` (counts), `roster/MODELS.md` (rung table) | Vacated-rung cleanup, owned here: (a) delete the file (models.json key already gone, `1b5de26`); (b) README.md:123 "17 session-roster agents" -> 16 and README.md:190 "seventeen ... agents" -> sixteen, dropping the name from the list; (c) README.md:140 structure line removed; (d) MODELS.md:168 rung status reconciled. Verify with `ls roster/global-agent \| wc -l` = 16 after the deletion. Not verified: whether `init.sh --global --update` removes a deployed copy of a file deleted from the kit (the lock-driven sync is documented only for updates, README.md:287-292). Plan a manual check of `~/.config/opencode/agent/` after deletion | none to the sync path; `--global --update` run after the change (de41d44 lesson); the deployed copy may need manual removal (see verify note) |
 | M10 | `README.md` | permission section (second block, G3); line 58 replaced (G7); structure tree: add the global-skill dir, drop the stale `run-eval.sh` line (README.md:146; file confirmed absent); limitation section | none |
 | M11 | `AUTONOMOUS-RUN.md` | fix §4 line 63 (push, D2); add pointer to v2 sections; still untracked, owner commits | none |
-| M12 | `evals/` (funded, G8, D5) | autonomy bench spec; first case = game-A RE slice | none |
+| M12 | `ai-model-bench:` (funded, G8, D5) | autonomy bench spec; first case = game-A RE slice | none |
 | M13 | `workflow/templates/conventions-base/{cpp,cpp23,python,go}.md` (new), `workflow/templates/CONVENTIONS.md` (reduced to the override layer), `init.sh` | (a) the global language bases, sourced from the four opt-in templates (cpp+cpp23 kept as separate layers, D8); (b) `init.sh --global` installs them to `~/.config/opencode/conventions/`, lock-driven like the roster, with a new lock namespace (init.sh:260, :267); (c) the per-project `CONVENTIONS.md` template now carries only override rules | the `--global` path gains a conventions copy; the lock regex gains a prefix; `--self-check` stays exit-0 on v1 trees |
 | M14 | 8 customized project `CONVENTIONS.md` copies (not kit-owned) + `dev-workflow.json` | opt-in migration, by hand per project: move the language-discipline part into the base, keep project rules as the override, add `"conventions_base": [...]`. Not forced: a project without the key keeps working unchanged. Not auto-applied by `--update` (customized files are frozen, README.md:291) | none; owner-run per project |
 | M15 | `README.md` | per-project `conventions_base` key (README.md:211-232), global conventions install row (README.md:188-197), the opt-in language-templates paragraph (README.md:234-236) rewritten for the layered model | none |
@@ -595,7 +597,7 @@ owner-owned, so the owner decides whether to append them. Newest first:
   §2 item 5; progress watchdog D7).
 - Specimen — double-opus launch (2026-11-25): two arms launched for one task, $0.26 wasted.
   Pre-launch enumeration of live sessions is now rule R1(b) (AUTONOMOUS-RUN.md §8). Mechanical
-  check: `evals/preflight.sh` live-session guard, keyed on `--title-fragment`.
+  check: `ai-model-bench:preflight.sh` live-session guard, keyed on `--title-fragment`.
 - Specimen — orphaned subagent (2026-11-25): a $0.24 opus subagent survived the kill of its
   parent, unnoticed for minutes. Rule R1(d) (enumerate live children before killing a parent).
   **No mechanical check exists yet:** `preflight.sh` gates launches only, not kills.
