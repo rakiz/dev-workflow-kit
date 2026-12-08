@@ -1,14 +1,11 @@
 # dev-workflow-kit
 
-**TL;DR — this repo contains three things:**
+**TL;DR — this repo contains two things:**
 
 1. **A reusable dev-workflow kit with file-based memory** for [opencode](https://opencode.ai) projects (AI agents + CLI). It ships five generic agents (impl, review, explore, design-review, deep), a task-management skill (TODO.md → INPROGRESS.md → CHANGELOG.md), a configurable pre-commit hook, conventions templates and starter files. Every implementation pass is reviewed at commit time (mandatory), and designs are written before code. The skill is [workflow/skill/dev-workflow/SKILL.md](workflow/skill/dev-workflow/SKILL.md); the agents are in [workflow/agent/](workflow/agent/). Adoption: `git clone` + [init.sh](init.sh), run per project. Each project keeps its own `dev-workflow.json` and diverges freely. Everything is copied, never symlinked. `--global` additionally installs a session-level agent roster ([Global roster](#global-roster)).
-2. **A model roster** ([roster/models.json](roster/models.json) + [roster/MODELS.md](roster/MODELS.md)). It assigns a model (and reasoning variant) to every seat: orchestration, cheap and strong code, design, and their review gates. Each seat holds the best model for its price on the kit's own benches. Routing rules say who reviews whom; reviews are always cross-family. Each seat has documented fallbacks. The seat-by-seat rationale is in [MODELS.md](roster/MODELS.md). Cheap models do the bulk of the work, expensive models only escalate, and quality is recovered through cross-lineage review.
-3. **Model-evaluation results.** The eval corpus, methodology, harness and data live in [ai-model-bench](https://github.com/rakiz/ai-model-bench); this kit consumes the seat decisions. Five decision benches: orchestration (/8), code review (/3 + bonus), design review (/14), implementation (/14), design writing (/11). They are scored by a multi-family panel; no family scores its own runs. Limitation: the benches measure verification discipline on small fixtures, not long-horizon generative ability, which is too expensive to bench (see the "What these benches measure" section of the [HTML leaderboard](https://rakiz.github.io/ai-model-bench/)).
+2. **A model roster** ([roster/models.json](roster/models.json) + [roster/MODELS.md](roster/MODELS.md)). It assigns a model (and reasoning variant) to every seat: orchestration, cheap and strong code, design, and their review gates. Routing rules say who reviews whom; reviews are always cross-family. Each seat has documented fallbacks. The seat-by-seat rationale is in [MODELS.md](roster/MODELS.md). Cheap models do the bulk of the work, expensive models only escalate, and quality is recovered through cross-lineage review.
 
-- **Rendered leaderboard (roster + charts + rationale):** https://rakiz.github.io/ai-model-bench/
-- **Bench methodology:** [PROTOCOL.md + BENCH-V3-DESIGN.md in ai-model-bench](https://github.com/rakiz/ai-model-bench/tree/main/evals) (the contract and the bench specs)
-- **The numbers:** `2026-11-16/grid2-scores.csv` (per-cell official panel means) → `2026-11-16/grid2-run-scores.tsv` (per-run) → `2026-11-16/runs/` (deliverables), all in [ai-model-bench's eval corpus](https://github.com/rakiz/ai-model-bench/tree/main/evals)
+**Model roster & evaluation results:** see [LEADERBOARD.html](LEADERBOARD.html) — decisions arbitrated on the public ai-model-bench repository.
 
 ## Releasing (kit maintainers)
 
@@ -107,7 +104,7 @@ Where each kind of documentation lives, who it is for, and whether it is tracked
 | Release history | CHANGELOG.md | yes |
 | Active plan | docs/plans/<name>.md | yes |
 | Finished plans/proposals | docs/history/ (frozen) | yes |
-| Eval readers | EVALS.md (pointer); methodology and data in [ai-model-bench](https://github.com/rakiz/ai-model-bench) | yes (pointer) |
+| Roster & bench decisions | LEADERBOARD.html (roster snapshot + links to the public bench) | yes |
 | Owner journal/backlog | AUTONOMOUS-RUN.md at the repo root (owner journal, gitignored, moves in P3); scratch/ (backlog, gitignored) | no |
 | Usage data | ~/.local/share/dev-workflow-kit/usage/ (data, outside every repo) | no |
 
@@ -159,8 +156,7 @@ dev-workflow-kit/
 │       ├── strong-review.md                     #   read-only cross-lineage review of strong-code
 │       ├── strong-review-alternative.md         #   reviews strong-code-alternative output from a different lineage, deeper re-review
 │       └── strong-review-alternative2.md        #   terminal read-only audit (fresh family)
-├── EVALS.md                 # pointer to the eval corpus in ai-model-bench
-├── evals                    # directory holding only LEADERBOARD.html, a redirect stub → https://rakiz.github.io/ai-model-bench/
+├── LEADERBOARD.html         # model roster snapshot + public bench links (seat decisions, rationale)
 ├── VERSION                  # kit version (single line)
 ├── docs/                      # improvement plan + design-review material
 ├── .gitignore               # local scratch files (Python caches, .DS_Store)
