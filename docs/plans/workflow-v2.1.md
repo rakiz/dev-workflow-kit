@@ -8,8 +8,8 @@ reused by reference, and it is not restated. `AUTONOMOUS-RUN.md` (untracked) sta
 source text for the autonomous-run contract; §5 says where it lands.
 
 Scope: the workflow product (`workflow/`, `roster/`, `init.sh`, `README.md`). `ai-model-bench:` is
-out of scope except where the workflow consumes or renames into it (the seat grid, the
-P3 rename surface §4.2, `ai-model-bench:preflight.sh`). Paths written `ai-model-bench:<path>` below refer to the eval corpus in the
+out of scope; the workflow's use of seat results stays as recorded below. Paths written
+`ai-model-bench:<path>` refer to the eval corpus in the
 [ai-model-bench repository](https://github.com/rakiz/ai-model-bench); this is a historical
 design document, not a live eval index.
 
@@ -97,7 +97,7 @@ author would have chosen otherwise (noted once, complied with).
   kit commit hook; checks at release and deploy (§5A.4). D-A18 — the arbiter is
   inadmissible when it shares the producer's OR the reviewer's family: a per-dispute
   runtime check (§2.3). D-A19 — P3 moves a customized project skill copy to `-prev`
-  automatically (§3.6, §8 P3 rollback). New questions D-A20, D-A21 (§9).
+  automatically (§3.6, §8 P3 rollback). New question D-A21 (§9).
 - **Owner rulings 2026-11-26 (dwk stats), fifth amendment:** the kit grows a usage
   recorder and a `/dwk stats` command (§3.8). Data source verified against the plugin
   types (opencode plugin, not the DB). The recorder lands in P1 (prerequisite of P4's
@@ -106,7 +106,7 @@ author would have chosen otherwise (noted once, complied with).
 - **Owner rulings 2026-11-26 (final block + D-A22/23) — plan decision-complete:** D-A22
   cost=0 → estimate from tokens × the `models.json` price table, labelled `est.`, Δ uses
   it; D-A23 recorder opt-in (one TTY question, default yes, `--no-usage`); block approval
-  of D-A1..D-A10, D-A12..D-A15, D-A20, D-A21 as recommended. V2 carry-overs re-checked:
+  of D-A1..D-A10, D-A12, D-A13, D-A15, D-A21 as recommended. V2 carry-overs re-checked:
   D11's adoption closed (its concordance-threshold sub-item stays); D3/D7/D9/D10 remain,
   each with a named resolution point (§10).
 - **Owner rulings 2026-11-27 (versioning collapse):** nothing was ever pushed — the first
@@ -244,20 +244,8 @@ line, appended by the orchestrator to the method entry's Traps or to `CONVENTION
   design disputes. Merging them would give one prompt two triggers, two lineage rules and
   two output contracts, and would make the design-review ladder silently non-terminal
   again — the vacant-rung stop (R3) is kept instead.
-- *Model: `gemini-4-argon` (high), PROVISIONAL until the next catchup campaign.* Reasons:
-  (1) its measured strength is DR2 9.5, multi-run (`ai-model-bench:gen-charts.py:714`) — design
-  critique, the bench closest to judging a contested claim against a contract; qwen's
-  RG4 14 is a code-generation score and its other benches show 0-7.5 run variance at
-  ~$1/task (`ai-model-bench:gen-charts.py:714`); (2) gemini reviews nowhere on the code
-  ladder and only once on the design ladder, so the per-dispute check excludes the
-  fewest pairs — qwen would be excluded on every `deep-review`-level dispute, gemini only
-  on `alt-design-review`-level ones (both rare, but code disputes dominate volume);
-  (3) a rung "almost never pulled" must be stable, not top-scoring. `[ASSUMPTION: argon's
-  per-ruling price on an ~8K packet is not in the repo; the `$0.50` cap is set from its
-  DR2-class seat price and is re-measured at the first catchup.]` Confirmation rule
-  (D-A20, ruled): at each catchup campaign the seat is confirmed or reseated on DR2 + a
-  measured per-packet price; no dedicated arbitration bench. When inadmissible, the
-  dispute always goes to the human — no second-choice arbiter (D-A21, ruled).
+- *Model: `gemini-4-argon` (high), provisional; when inadmissible the dispute goes to the
+  human — no second-choice arbiter (D-A21, ruled).*
 
 Cost bounds (the arbiter's own line, separate from deep's): `$0.50` per ruling, ≤ 1 per
 wave, ≤ 2 per task, counted from `arbitration` decision-log entries (§2.6); an inadmissible
@@ -395,7 +383,7 @@ dir — owner-reported, V2:188-190; P3 precondition 1]`.
 (code|design|design-review|review|mech|explore|advisor|arbiter), `description` (the routing
 sentence), `next` (ladder successor or `stop`), and `vacant: true` for a seat with no
 model. A top-level `renamed: {old: new}` map and `retired: [names]` list (P3) feed
-orphan messages, the retired-name scan (§5A.3) and the evals display-name map (§4.2).
+orphan messages and the retired-name scan (§5A.3).
 
 **Generator:** `roster/build.sh` (bash + `jq`, the tools `init.sh` already requires,
 `init.sh:437`). It writes, between generated markers: each agent's frontmatter
@@ -572,10 +560,8 @@ and `$?` (never a silent 0). Δ (§2.2) and the Amortization line use reported-o
 dollars, the `est.` flag carried through. **Schema:** `roster/models.json` gains
 `"prices": { "<model id>": {"in": $/Mtok, "out": …, "cache_r": …, "cache_w": …,
 "source": "<catalog/url>", "checked": "<date>"} }`. The table is refreshed at each catchup
-campaign, alongside the PRICE-FRESHNESS check the eval runner already enforces
-(`ai-model-bench:run-campaign.py:291-301`, fail-closed on a missing catalog price); `--doctor`
-warns when `checked` is older than the last catchup `[ASSUMPTION: "catchup date" =
-newest `ai-model-bench:<date>/` directory]`.
+campaign; `--doctor` warns when `checked` is stale `[ASSUMPTION: "catchup date" =
+newest catchup date recorded in the owner's campaign notes]`.
 
 ---
 
@@ -589,7 +575,7 @@ Verified overlap (`roster/models.json` top-level vs `"global"`):
 | `review` | minimax `medium` | `cheap-review` minimax `xhigh` | **retire**; escalation wording replaced by §2.3's two triggers |
 | `design-review` | minimax `medium` | `cheap-design-review` — identical | **retire**; verdict line (`design-review.md:21`) ported if missing |
 | `explore` | dsflash | none read-only | **new seat `cheap-explore`** (dsflash, `edit: deny`) `[ASSUMPTION: a global `explore` would collide with opencode's built-in subagent; not verified]` |
-| `deep` | opus-5.5 | seat exists (`ai-model-bench:gen-charts.py:51`), no roster file | **promote to the roster**, prompt for J1/J3 (J2 → `arbiter`) |
+| `deep` | opus-5.5 | no roster file | **promote to the roster**, prompt for J1/J3 (J2 → `arbiter`) |
 
 ### 4.1 The roster grid after P3 (owner rulings, naming)
 
@@ -624,18 +610,7 @@ design-review ladder below it reviews claude (`cheap-design`, `alt-design`) and 
 Generated by `roster/build.sh` from the `renamed` map: agent filenames, frontmatter,
 ladder lines, MODELS.md grid. Hand-edited, then caught by the retired-name scan:
 SKILL.md routing text, README roster list/counts, prompt bodies. Installer: lock keys
-(orphan removal). **ai-model-bench:** (evals-owned, scheduled in the same release so leaderboard and
-roster agree):
-- Live scripts carrying old rung names (`grep -c alternative`): `ai-model-bench:reasons.py` (14),
-  `ai-model-bench:gen-charts.py` (10, incl. the hard-coded seat table `:708-724` and SEATS `:51`),
-  `ai-model-bench:build-matrix.py` (1). These are renamed. `[DISSENT, partial on M10]`
-  `ai-model-bench:verify-charts.py` has no rung-name hit (`grep -c "strong-\|cheap-"` → 0); it is
-  not on the list.
-- Dated campaign files (`ai-model-bench:<date>/**`, incl. `2026-11-21/ab/*.py`) and their RESULTS
-  keep the original names — they are history.
-- Display-name map: `gen-charts.py` reads `roster/models.json` `renamed` so historical cells
-  render as "`alt-review` (was `strong-review-alternative`)"; the leaderboard is republished
-  on every push (`619f45b`), so the map must land with the rename commit.
+(orphan removal).
 
 ---
 
@@ -644,8 +619,8 @@ roster agree):
 `AUTONOMOUS-RUN.md` §1-§3 (brief/loop/retro) and §7 (substitution) → the
 `scratch-workflow` skill (V2 G6). §4 (standing pre-authorizations) → template
 `roster/templates/PREAUTH.md` → `${CONFIG}/`, with V2 D2's push fix. §8 rules R1-R3 → into
-the `scratch-workflow` skill (in scope), and `ai-model-bench:preflight.sh:2`'s comment is updated to
-point there. §5-§6 (journal, anti-patterns) → owner-owned, `scratch/`. The file itself,
+the `scratch-workflow` skill (in scope). §5-§6 (journal, anti-patterns) → owner-owned,
+`scratch/`. The file itself,
 after the P3 split, becomes the owner journal in `scratch/` (D-A4, ruled).
 
 ---
@@ -681,12 +656,11 @@ records instead of the DB. When `/dwk` ships (P1), the kit's gitignored
 | Release history | `CHANGELOG.md` (root, P0) | yes |
 | Active plan (at most one) | `docs/plans/<name>.md` | yes |
 | Finished plans, proposals | `docs/history/<date>-<name>.md`, frozen | yes |
-| Eval readers | `ai-model-bench:` (own map; `EVALS.md` moves to `ai-model-bench:RESULTS.md` in P3, D-A14) | yes |
 | Owner journal, backlog, media | `scratch/` (gitignored) or private repo | no |
 | (not a doc) usage data | `~/.local/share/dev-workflow-kit/usage/*.jsonl` — data, outside every repo | no |
 
-**Root `.md` rule:** the root may hold only `README.md`, `CHANGELOG.md`, and (until
-D-A14) `EVALS.md`. `init.sh --self-check` lists root `*.md` and fails on any other name
+**Root `.md` rule:** the root may hold only `README.md` and `CHANGELOG.md`.
+`init.sh --self-check` lists root `*.md` and fails on any other name
 (symmetric with the retired-name check; cheap). `docs/` becomes tracked (`plans/`,
 `history/`); new gitignored `scratch/`.
 
@@ -698,7 +672,6 @@ D-A14) `EVALS.md`. `init.sh --self-check` lists root `*.md` and fails on any oth
 | `WORKFLOW-V2.1-PLAN.md` (this) | → `docs/plans/workflow-v2.1.md`; on P6 close → `docs/history/` | P0 |
 | `WORKFLOW-V2-PROPOSAL.md` | archive verbatim → `docs/history/2026-11-25-workflow-v2-proposal.md` (cited by line) | P0 |
 | `AUTONOMOUS-RUN.md` | split per §5; remainder → owner journal in `scratch/` (D-A4) | P3 |
-| `EVALS.md` | → `ai-model-bench:RESULTS.md` in the P3 evals rename (D-A14, ruled); references to update: `ai-model-bench:README.md:57`, `:73` (relative path) and `:35` (by name) `[DISSENT, partial on m17: :35 is a by-name reference a move also breaks]` | P3 / evals |
 | `docs/IMPROVEMENT_PLAN.md` | → `docs/history/2026-11-23-improvement-plan.md` after a privacy scan (D-A12, ruled) | P0 |
 | `docs/BACKLOG-external-ideas.md` | → `scratch/`, private until triaged (D-A13, ruled) | P0 |
 | `docs/*.pdf`, `docs/*.gif` | → `scratch/` | P0 |
@@ -884,7 +857,7 @@ version.
 Preconditions: P1 shipped (orphan removal, generator); §3.6 precondition 1 verified and its
 decision-table branch chosen. Then: `deep.md` (J1/J3), `arbiter.md` (J2, admissibility check in its prompt and in SKILL.md routing) and `cheap-explore.md`; §4.1 rename
 as one `models.json` edit (`renamed` map) + `build.sh`; hand edits caught by the
-retired-name scan; evals surface §4.2; review-rung prompts state §2.3's two triggers and
+retired-name scan; the §4.2 rename surface; review-rung prompts state §2.3's two triggers and
 the vacant-rung stop; skill + scratch-workflow global; project mode slimmed; legacy
 migration (§3.6); `--local-roster`; MODELS.md:31-36 rewritten (§3.5); `AUTONOMOUS-RUN.md`
 split (§5); README rewritten (rails preserved: every generated agent keeps `"*git push*":
@@ -927,7 +900,7 @@ lock, `--update`, commit; `git revert` the pair) applies. Global dir: revert + `
 - Deep gate gamed via `n` → instance list in the gate line, retro check.
 - Δ never measurable → J1 never fires (accepted: cost zero).
 - Arbiter inadmissible on a dispute (family ∈ {producer, reviewer}) → human, zero spend; volume visible in `arbitration` entries.
-- Provisional arbiter model underperforms → reseat at the catchup campaign on DR2 + price (D-A20); one `models.json` edit.
+- Provisional arbiter model underperforms → reseat the seat; one `models.json` edit.
 - Vacant terminal rung → ladder stops; owner sees it (intended).
 - Arbiter overuse → `arbitration` entries count; third dispute stops the task.
 - Recorder breaks on an opencode upgrade → fail-open (sessions unaffected), `errors.log`,
@@ -953,13 +926,11 @@ lock, `--update`, commit; `git revert` the pair) applies. Global dir: revert + `
 | D-A11 | ~~Root `.sh` monitors?~~ **RULED: dotfiles**; their function is absorbed by `/dwk stats`/`/dwk live` (§3.8, fifth amendment) | — |
 | D-A12 | **RULED:** privacy scan, then archive `IMPROVEMENT_PLAN.md` to `docs/history/` | — |
 | D-A13 | **RULED:** external-ideas backlog private (`scratch/`) until triaged | — |
-| D-A14 | **RULED:** `EVALS.md` → `ai-model-bench:RESULTS.md` with the P3 evals rename | — |
 | D-A15 | **RULED:** one active plan, no ROADMAP.md | — |
 | D-A16 | ~~Add a non-claude arbiter seat?~~ **RULED: yes** — standalone `arbiter` seat, gemini-argon, provisional (§2.3, §4.1) | — |
 | D-A17 | ~~Kit commit hook?~~ **RULED: no** — checks at release (`scripts/release.sh`) and deploy (`--global` fail-closed) (§5A.4) | — |
 | D-A18 | ~~Reviewer-family inadmissibility too?~~ **RULED: yes** — `admissible ⇔ family(arbiter) ∉ {family(producer), family(reviewer)}`, per dispute (§2.3) | — |
 | D-A19 | ~~Move a customized project skill copy to `-prev`?~~ **RULED: yes, automatically** (§3.6, §8 P3 rollback) | — |
-| D-A20 | **RULED:** arbiter confirmed/reseated at each catchup on DR2 + measured per-packet price | — |
 | D-A21 | **RULED:** inadmissible arbiter → always human; single seat | — |
 | D-A22 | **RULED:** cost=0 → estimate from tokens × `models.json` `prices`, labelled `est.`; Δ uses it (§3.8) | — |
 | D-A23 | **RULED:** recorder opt-in, one TTY question, default yes, `--no-usage` flag (§3.8) | — |
@@ -982,8 +953,6 @@ remains open is verification, not decision:
 | Open item | Kind | Resolves where |
 |---|---|---|
 | A1-A5 plugin runtime facts | **CLOSED (P1 probe, 2026-11-27, `docs/history/2026-11-27-usage-probe/VERDICT.md`):** A1 holds (copilot and ai-gateway report real cost); A2 holds; A3 does NOT hold in strict form (message.updated fires 3x per message) → dedupe by id, implemented; A4 fields match gen/ (v2 not compared); A5 does NOT hold (a command runs a model turn) → status.md pattern fallback | P1 item 7: GO |
-| Arbiter per-ruling price (the `$0.50` cap) and gemini-argon fit | `[ASSUMPTION]`, provisional seat | first catchup campaign (D-A20 rule) |
-| Price-table freshness rule ("catchup date" = newest `ai-model-bench:<date>/`) | `[ASSUMPTION]` | P1 item 7, with `--doctor` |
 | opencode `skills/` loading and project-vs-global precedence | unverifiable here | P3 precondition 1 (decision table already fixed) |
 | Global `explore` name collision | unverifiable here | P3, before `cheap-explore` ships (prefixed name already avoids it) |
 | `init.sh` removal path | unverifiable here | P1 item 1 |
@@ -1008,11 +977,9 @@ remains open is verification, not decision:
 | M7 Δ default off ~50x | accepted; no Δ default, J1 SKIP (R2), P4 reordered | §2.2, P4 |
 | M8 escalation rule mis-cited | accepted; two triggers, citations fixed | §2.3 |
 | M9 arbiter lineage | accepted (R3); resolved by the `arbiter` seat + two-family check (D-A16, D-A18) | §2.3 |
-| M10 evals rename surface | accepted; partial correction: `verify-charts.py` has no hit, `build-matrix.py` does | §4.2 |
 | M11 linked checklist | accepted; inlined by generator | §5A.3 |
 | M12 kit has no commit gate | accepted; decided: no hook, gates at release + deploy | §5A.4 |
 | M13 skill precedence | accepted; P3 precondition + decision table + rollback | §3.6 |
 | M14 roster copied 3x | accepted (R4) | §3.3 |
 | M15 local-roster names | accepted | §3.5 |
 | m1-m16 | fixed (G2 §6; scan tokens §5A.3/§5A.5; D-A order §9; families §4.1; doc map §5A.2; P2 cut list; overrides migration §3.4; arbitration counter §2.6; J3 cap §2.1; precedence §2.4; script evidence §5A.1; §8 → skill §5; P0 manual step; rollback; root-.md check) | — |
-| m17 EVALS.md citation | fixed, partial dissent (`:35` is a by-name reference) | §5A.2 |

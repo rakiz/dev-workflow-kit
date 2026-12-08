@@ -176,21 +176,13 @@ team-lead — the authoritative-file vs notification-hint pattern only.
 
 ## 4. Workflow-protocol regression suite (ADAPT)
 
-**Source idea**: team-lead `ai-model-bench:sim/` — scripted scenario suite for a
-SKILL (verified working: 11 tests, 16 good/bad pairs, deterministic per
-seed).
+**Gap in the kit today**: nothing tests the **execution of the Markdown workflow itself**
+(the checks are on artifacts, not on the protocol).
 
-**Gap in the kit today**: `ai-model-bench:` benchmarks models (plans, repair, review,
-critique). Nothing tests the **execution of the Markdown workflow itself**.
-
-**Change**: add `ai-model-bench:workflow-sim/`:
-
-- JSON fixtures + invariants; independent good/bad action scripts; permissive
-  sandbox filesystem; ordered event history; separate grader script
-  (Python is acceptable as an *eval* dependency — NOT an install
-  prerequisite of the kit).
-- First scenarios (one good + one broken script each) — kept deliberately
-  small, 2-3, not the original 8:
+**Decision (deferred)**: a scripted protocol harness — JSON fixtures + invariants;
+independent good/bad action scripts; permissive sandbox filesystem; ordered event
+history; a separate grader. First scenarios (one good + one broken script each),
+kept deliberately small, 2-3:
   1. dispatch-before-record (per §3's ledger contract)
   2. stale correction return (late `DONE 7` vs open `7.2`, per §3's
      attempt-id rule)
@@ -201,18 +193,16 @@ critique). Nothing tests the **execution of the Markdown workflow itself**.
   descriptions must reference the FINAL SKILL.md clause text (e.g. §1's
   revalidation-on-changed-revision clause as actually written), not "§1 of
   this plan".
-- Every good script must pass AND every broken script must fail. Assert seed
-  reproducibility and path confinement (no writes outside the sandbox).
+Every good script must pass AND every broken script must fail. Assert seed
+reproducibility and path confinement (no writes outside the sandbox).
 
 **Constraints — be honest in the README**: this suite tests the **protocol
 harness**, not model adherence to the SKILL.md prose (the suite does not read
-or execute the skill text — verified against team-lead's implementation).
-Never market it as a prompt-performance benchmark. Model-adherence runs are
-future work (skill-loaded model runs, hidden grading rules), a separate
-category from this regression and from the existing model evals. **This item
-is DEFERRED to last** and should be re-evaluated once items 1-6 (§2, §1+§3,
-§5, §6, §7, §8) have shipped — its value against the shipped contract may
-have changed.
+or execute the skill text). Never market it as a prompt-performance benchmark.
+Model-adherence runs are future work (skill-loaded model runs, hidden grading
+rules), a separate category from this regression. **This item is DEFERRED to
+last** and should be re-evaluated once items 1-6 (§2, §1+§3, §5, §6, §7, §8)
+have shipped — its value against the shipped contract may have changed.
 
 ---
 
@@ -367,7 +357,7 @@ and §3, which are one combined lot and ship together):
    from scratch; manual copy by whoever wants them
 6. §8 (packaging manifest) — recorded as the next structural task
 7. §4 (workflow-sim) — DEFERRED to last; re-evaluate after items 1-6 have
-   shipped (new eval dir + README honesty notes)
+   shipped (protocol harness + README honesty notes)
 
 Definition of done per item — an executable gate plus prose review:
 
@@ -376,12 +366,6 @@ Definition of done per item — an executable gate plus prose review:
   mirrored everywhere the kit repeats them (roster counterparts where
   applicable, noted per item). This replaces the vague "the existing eval
   suite still passes".
-- **Model evals stay separate**: `ai-model-bench:run-eval.sh` campaigns are explicit,
-  separately authorized paid runs — they are NOT part of the per-item gate.
-- **README updates**: the README's Structure and templates sections are
-  updated in the same item whenever `templates/optional/` is added, and
-  `ai-model-bench:README.md`'s index whenever `ai-model-bench:workflow-sim/` is added.
-  (`EVALS.md` is a model-results summary and is NOT touched by this plan.)
 - **Release step**: a single VERSION bump + git tag at the END of the
   series, only with user approval — not per item. Per-item bumps are
   unnecessary: `--update` detects kit changes by content hash
@@ -458,6 +442,5 @@ lineage). One line each:
   installer-managed multi-file skills; §7 ships as manual templates
   regardless.
 - §9 definition of done: executable per-item gate (init.sh smoke test +
-  prose review) replaces "the existing eval suite still passes"; model evals
-  stay separately authorized; README/evals index updates required; single
+  prose review) replaces "the existing eval suite still passes"; single
   VERSION bump + git tag at end of series with user approval, not per item.
