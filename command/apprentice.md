@@ -2,7 +2,7 @@
 description: Apprentice-master relay — the cheap rung packs evidence, the strong rung judges (rough / loop / check)
 ---
 
-Run the apprentice-master relay on the task below. Announce the variant + one line why, then follow the protocol. Task: $ARGUMENTS
+Run the apprentice-master relay on the task below. FIRST choose the variant from the request's shape (rough / loop / check), print the choice + one line of why + the 2-3 step plan — BEFORE dispatching any agent; that print is the user's cut point (interrupt or override there; a user keyword always wins). Then run the protocol. Task: $ARGUMENTS
 
 Shared discipline (every variant):
 - Apprentice = the cheap rung; master = the strong seat matching the judgment type (per the roster: design → strong-design, review → strong-review, code judgment → strong-code, method authoring → strong-design).
