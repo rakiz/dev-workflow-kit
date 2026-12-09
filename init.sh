@@ -3,9 +3,10 @@
 # install.
 #
 # Usage (flags may appear in any position):
-#   1. Project mode, from the kit:     ./init.sh [--with-rules] [--companions=on|off] [--update] /path/to/target-project
-#   2. Project mode, from the project: /path/to/dev-workflow-kit/init.sh [--with-rules] [--companions=on|off] [--update]
-#   3. Global mode:                    ./init.sh [--update] --global
+#   1. Project mode, from the kit:     ./init.sh [--with-rules] [--companions=on|off] [--update] [--migrate] /path/to/target-project
+#   2. Project mode, from the project: /path/to/dev-workflow-kit/init.sh [--with-rules] [--companions=on|off] [--update] [--migrate]
+#   3. Global mode:                    ./init.sh [--update] [--migrate] --global
+#   4. Migration preview:              ./init.sh --check [--global | /path/to/target-project]
 #
 # Default (install) behavior:
 #   - agent/*.md and skill/: copied if absent; if present and identical to
@@ -107,6 +108,17 @@
 #     baseline counts as current, and the baseline is refreshed.
 #   - --global refuses (fail-closed, install and --update) while
 #     roster/build.sh --check fails: run roster/build.sh, commit, re-run.
+#   - --migrate (opt-in, P3 §3.6): with --update, classifies every managed
+#     file into one of five lock×presence×customization states and applies the
+#     state table: untouched → regenerate + re-baseline; customized → keep the
+#     copy as a shadow (lock `customized: true`, `auto_sync: false`, nothing
+#     overwrites it); convergent (edit == current kit body) → adopt +
+#     re-baseline; missing → orphan report + backup/prune, never silently
+#     recreated; new in kit → install + baseline. Unclassifiable states are
+#     reported and skipped (fail-closed). Without --migrate the legacy sync
+#     behavior is unchanged — the migration never runs by accident.
+#   - --check: read-only classification report for every managed file
+#     (state → action). Exit 1 when any file is unclassifiable; no writes.
 #   - Never prompts: no TTY reads at all (the interactive availability menu
 #     is install-time only) — CI-safe, exits 0 unless a hard precondition
 #     fails (target not a git repo, never initialized, ...). --doctor is the
@@ -165,6 +177,12 @@ FLAGS
                       dev-workflow.json (first install only — an existing
                       one is never touched). Without it: auto-detected.
   --update            Sync an already-initialized target (see below).
+  --migrate           With --update: apply the P3 §3.6 five-state migration
+                      table (see MIGRATION below). Opt-in; without it the
+                      legacy sync semantics are unchanged.
+  --check             Read-only §3.6 classification report for the target
+                      (--global or a target only; writes nothing). Exit 1
+                      when any managed file is unclassifiable.
   --global            Global mode (see above).
   --doctor            Read-only drift report for the target (--global or a
                       target only; writes nothing). Exit 0 clean, 1 drift:
@@ -203,6 +221,30 @@ UPDATE (--update) SEMANTICS
   - Respects installed components: the lock's "components" array limits
     a plain --update. Add a component with --update --only=pr-review
     (installs it, adds it to the lock). Old locks (no field): all files.
+
+MIGRATION (--update --migrate / --check), P3 §3.6
+  - One state per managed file, from the lock key, the deployed file, the kit
+    source and the recorded baseline hash. The comparison unit is the kit's
+    own: _body_hash for agents/skills/commands, _rules_prefix_hash for
+    CONVENTIONS.md/RULES.md with the `## Project rules` marker, _raw_hash
+    otherwise. Every state is reported; nothing happens silently.
+      untouched            body == recorded baseline → regenerate in place,
+                           re-record the baseline (now served globally).
+      convergent           body != baseline but == current kit body → adopt
+                           (re-baseline; the user's edit converged upstream).
+      customized           body differs from both → the customized copy WINS
+                           (OD-7): kept as a shadow, lock marked
+                           customized:true + auto_sync:false, removed from
+                           the auto-sync set; --doctor reports the skew.
+      missing              lock key, no deployed file → orphan: the lock
+                           entry is backed up + the key pruned; no silent
+                           recreation over a deliberate deletion.
+      new in kit           kit file, no lock key → install + baseline.
+      ambiguous            unclassifiable (e.g. a diverged file with no
+                           baseline) → report + skip, no file touched;
+                           exit non-zero (also under plain --check).
+  - --check prints `key: state → action` for every managed file and writes
+    nothing; it is the read-only preview of the same classifier.
 
 FRESH INSTALL DECISIONS (an LLM may pre-answer, else defer to the user)
   - Companions on/off: auto-detected; decide with --companions=on|off.
@@ -445,6 +487,8 @@ GLOBAL_MODE=0
 NO_USAGE=0
 SELF_CHECK=0
 DOCTOR=0
+MIGRATE=0
+CHECK=0
 COMPANIONS_FLAG=""
 ONLY_GIVEN=0
 ONLY_COMPONENTS=()
@@ -456,6 +500,8 @@ for arg in "$@"; do
     --global) GLOBAL_MODE=1 ;;
     --self-check) SELF_CHECK=1 ;;
     --doctor) DOCTOR=1 ;;
+    --migrate) MIGRATE=1 ;;
+    --check) CHECK=1 ;;
     --no-usage) NO_USAGE=1 ;;
     --companions=on) COMPANIONS_FLAG=on ;;
     --companions=off) COMPANIONS_FLAG=off ;;
@@ -494,7 +540,8 @@ fi
 # target, no other flags) — see self_check above.
 if [[ $SELF_CHECK -eq 1 ]]; then
   if [[ ${#positionals[@]} -gt 0 || $WITH_RULES -ne 0 || $UPDATE -ne 0 \
-        || $GLOBAL_MODE -ne 0 || $ONLY_GIVEN -ne 0 || $DOCTOR -ne 0 || -n "$COMPANIONS_FLAG" ]]; then
+        || $GLOBAL_MODE -ne 0 || $ONLY_GIVEN -ne 0 || $DOCTOR -ne 0 \
+        || $MIGRATE -ne 0 || $CHECK -ne 0 || -n "$COMPANIONS_FLAG" ]]; then
     echo "init: --self-check runs alone — no other flags, no target." >&2
     exit 1
   fi
@@ -505,10 +552,29 @@ fi
 # --doctor: read-only drift report, runs alone apart from --global or a target.
 if [[ $DOCTOR -eq 1 ]]; then
   if [[ $WITH_RULES -ne 0 || $UPDATE -ne 0 || $SELF_CHECK -ne 0 \
-        || $ONLY_GIVEN -ne 0 || -n "$COMPANIONS_FLAG" ]]; then
+        || $ONLY_GIVEN -ne 0 || $MIGRATE -ne 0 || $CHECK -ne 0 \
+        || -n "$COMPANIONS_FLAG" ]]; then
     echo "init: --doctor is read-only and runs alone — only --global or a target." >&2
     exit 1
   fi
+fi
+
+# --check: read-only migration classification, like --doctor but with the
+# five-state table. It runs alone apart from --global or a target.
+if [[ $CHECK -eq 1 ]]; then
+  if [[ $WITH_RULES -ne 0 || $UPDATE -ne 0 || $SELF_CHECK -ne 0 || $DOCTOR -ne 0 \
+        || $MIGRATE -ne 0 || $ONLY_GIVEN -ne 0 || $NO_USAGE -ne 0 \
+        || -n "$COMPANIONS_FLAG" ]]; then
+    echo "init: --check is read-only and runs alone — only --global or a target." >&2
+    exit 1
+  fi
+fi
+
+# --migrate is an --update modifier, never a fresh-install behavior: the
+# state table only runs where baselines and deployed files are compared.
+if [[ $MIGRATE -eq 1 && $UPDATE -ne 1 ]]; then
+  echo "init: --migrate requires --update (it classifies an existing install)." >&2
+  exit 1
 fi
 
 # --global is exclusive with the project mode in a single run: it takes no
@@ -521,7 +587,7 @@ fi
 # --global deploys the roster: refuse while the generated roster artifacts are
 # stale against roster/models.json (fail-closed, §3.3). --doctor reports the
 # same drift instead of refusing.
-if [[ $GLOBAL_MODE -eq 1 && $DOCTOR -eq 0 && $SELF_CHECK -eq 0 ]]; then
+if [[ $GLOBAL_MODE -eq 1 && $DOCTOR -eq 0 && $SELF_CHECK -eq 0 && $CHECK -eq 0 ]]; then
   if ! _roster_msg="$(roster_build_check 2>&1)"; then
     printf '%s\n' "$_roster_msg" >&2
     echo "init: --global refused — the roster output is stale against roster/models.json. Fix: run roster/build.sh, commit the result, then re-run this command." >&2
@@ -575,8 +641,8 @@ done
 
 if [[ $GLOBAL_MODE -eq 1 ]]; then
   TARGET="${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}"
-  # --doctor is read-only: it never creates the config directory.
-  [[ $DOCTOR -eq 1 ]] || mkdir -p "$TARGET" 2>/dev/null || { echo "init: cannot create the opencode config directory: '$TARGET'" >&2; exit 1; }
+  # --doctor/--check are read-only: they never create the config directory.
+  [[ $DOCTOR -eq 1 || $CHECK -eq 1 ]] || mkdir -p "$TARGET" 2>/dev/null || { echo "init: cannot create the opencode config directory: '$TARGET'" >&2; exit 1; }
   TARGET="$(cd "$TARGET" 2>/dev/null && pwd)" || { echo "init: opencode config directory not accessible: '${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}'" >&2; exit 1; }
 else
   TARGET="${positionals[0]:-$PWD}"
@@ -603,6 +669,8 @@ DOCTOR_INFO=()
 removed_orphans=()
 pruned_keys=()
 pruned_siblings=()
+MIGRATION_REPORT=()
+MIGRATION_AMBIGUOUS=0
 BACKUP_DIR=""
 
 # Kit version: the VERSION file at the kit root is the single source of truth
@@ -674,7 +742,7 @@ OVERRIDES_FILE="$(dirname "$LOCK_FILE")/dev-workflow-kit.overrides.json"
 # A symlinked .opencode would send every write and the lock through the link,
 # outside the project: refuse the whole run before anything is touched. Doctor
 # only reads, so it is not refused.
-if [[ $GLOBAL_MODE -eq 0 && $DOCTOR -eq 0 && -L "$TARGET/.opencode" ]]; then
+if [[ $GLOBAL_MODE -eq 0 && $DOCTOR -eq 0 && $CHECK -eq 0 && -L "$TARGET/.opencode" ]]; then
   echo "init: refusing to install/update: $TARGET/.opencode is a symlink — remove it or make it a real directory" >&2
   exit 1
 fi
@@ -1739,6 +1807,12 @@ update_sync_managed() {
     warnings+=("$rel: path traverses a symlink; not written, no file touched")
     return
   fi
+  # A file the §3.6 migration marked customized is the winner (OD-7): it is
+  # out of the auto-sync set in every mode, never overwritten — even by a
+  # plain --update without --migrate.
+  if [[ "$(lock_get "$rel" customized)" == true || "$(lock_get "$rel" auto_sync)" == false ]]; then
+    return 0
+  fi
 
   if [[ ! -f "$dst" ]]; then
     # New kit file since the project's last install: plain copy + baseline
@@ -1893,11 +1967,30 @@ update_convention_whole() {
 # summary. Only files ALREADY present in the target are synced: --update
 # never creates any of them.
 update_rules_conventions() {
-  local rel src dst
+  local rel src dst hash_cmd
   for rel in "${RULES_KEYS[@]}"; do
     src="$KIT_DIR/workflow/templates/$rel"
     dst="$TARGET/$rel"
-    [[ -f "$dst" && -f "$src" ]] || continue
+    [[ -f "$src" ]] || continue
+    if [[ $MIGRATE -eq 1 ]]; then
+      hash_cmd="$(p3_unit_for "$rel" "$src" "$dst")"
+      p3_classify "$rel" "$src" "$dst" "$LOCK_FILE" "$hash_cmd"
+      case "$P3_STATE" in
+        customized) p3_mark_shadow "$rel"; continue ;;
+        missing)    p3_prune_orphan "$rel" "$dst"; continue ;;
+        ambiguous)  p3_skip_ambiguous "$rel"; continue ;;
+        new)
+          # Documented exception: --update never creates rule files (D29);
+          # the new-in-kit row installs only files the install path owns.
+          MIGRATION_REPORT+=("$rel: new → not installed (--update never creates rule files); no file touched")
+          continue ;;
+      esac
+    fi
+    # A customized shadow stays out of the auto-sync set in every mode.
+    if [[ "$(lock_get "$rel" customized)" == true || "$(lock_get "$rel" auto_sync)" == false ]]; then
+      continue
+    fi
+    [[ -f "$dst" ]] || continue
     if grep -q -E "$_RULES_MARKER" "$src" && grep -q -E "$_RULES_MARKER" "$dst"; then
       update_convention_split "$src" "$dst" "$rel"
     else
@@ -1922,7 +2015,11 @@ update_pr_review() {
   local f rel
   while IFS= read -r -d '' f; do
     rel="skill/pr-review/${f#"$KIT_DIR/workflow/skill/pr-review/"}"
-    update_sync_managed "$f" "$TARGET/.opencode/$rel" "$rel" 0 ""
+    if [[ $MIGRATE -eq 1 ]]; then
+      p3_sync_managed "$f" "$TARGET/.opencode/$rel" "$rel" 0 ""
+    else
+      update_sync_managed "$f" "$TARGET/.opencode/$rel" "$rel" 0 ""
+    fi
   done < <(find "$KIT_DIR/workflow/skill/pr-review" -type f -print0 2>/dev/null)
 }
 
@@ -2034,6 +2131,7 @@ update_orphans() {
     fi
     if [[ ! -e "$dst" ]]; then
       _prune_key "$key" && pruned_keys+=("$key — kit no longer ships it, no deployed file")
+      [[ $MIGRATE -eq 1 ]] && MIGRATION_REPORT+=("$key: missing → orphan: kit source gone, no deployed file; lock entry archived, key pruned")
       continue
     fi
     # Deployed orphan: copy to the backup first; remove the file only when the
@@ -2042,10 +2140,226 @@ update_orphans() {
     if _ensure_backup_dir && mkdir -p "$BACKUP_DIR/$(dirname "$key")" 2>/dev/null \
         && cp "$dst" "$BACKUP_DIR/$key" 2>/dev/null && rm -f "$dst"; then
       _prune_key "$key" && removed_orphans+=("$key")
+      [[ $MIGRATE -eq 1 ]] && MIGRATION_REPORT+=("$key: missing → orphan: kit source gone; deployed file backed up, removed, key pruned")
     else
       _prune_key "$key" && warnings+=("$key: backup failed — deployed file LEFT IN PLACE, no longer tracked (remove it by hand)")
+      [[ $MIGRATE -eq 1 ]] && MIGRATION_REPORT+=("$key: missing → orphan: kit source gone; backup FAILED, file left in place, key pruned")
     fi
   done
+}
+
+# --- P3 §3.6 migration machinery (opt-in) ----------------------------------
+# One classifier and one action per state. Nothing here runs during a plain
+# install, --update or --doctor: --migrate enables the table on --update and
+# --check previews it read-only. That gate is what keeps the migration from
+# touching a real config before the owner's re-injection step.
+
+# p3_classify REL SRC DST LOCK HASH_CMD : lock × presence × customization
+# classifier for one managed file. HASH_CMD is the kit's comparison unit
+# (_body_hash for agents/skills/commands, _raw_hash or _rules_prefix_hash for
+# rule files — see the unit table above). Sets:
+#   P3_STATE     new|untouched|convergent|customized|missing|ambiguous
+#   P3_BASELINE  recorded body_sha256 ("" when absent)
+#   P3_DEPLOYED  hash of the deployed file ("" when absent/unreadable)
+#   P3_KIT_HASH  hash of the kit source ("" when absent)
+#   P3_FLAG      the lock's "customized" field ("" when absent)
+# Only an exact match to a table row is accepted. Anything else — an invalid
+# key, a diverged file with no baseline, an unmanaged file already on disk —
+# is ambiguous: report + skip, never guess.
+p3_classify() {
+  local rel="$1" src="$2" dst="$3" lock="$4" hash_cmd="$5"
+  local has_key
+  P3_STATE=ambiguous
+  P3_BASELINE=""; P3_DEPLOYED=""; P3_KIT_HASH=""; P3_FLAG=""
+  [[ -f "$lock" ]] || return 0
+  [[ "$(_lock_key_kind "$rel")" != none ]] || return 0
+  has_key="$(jq -r --arg k "$rel" \
+    'if (.files | type == "object") and (.files | has($k)) then "1" else "0" end' \
+    "$lock" 2>/dev/null || echo 0)"
+  P3_BASELINE="$(jq -r --arg k "$rel" '.files[$k].body_sha256 // ""' "$lock" 2>/dev/null || true)"
+  P3_FLAG="$(jq -r --arg k "$rel" '.files[$k].customized // ""' "$lock" 2>/dev/null || true)"
+  [[ -f "$dst" ]] && P3_DEPLOYED="$("$hash_cmd" "$dst")"
+  [[ -f "$src" ]] && P3_KIT_HASH="$("$hash_cmd" "$src")"
+  if [[ "$P3_FLAG" == true ]]; then
+    # A declared shadow stays a shadow whatever the hashes say now: it was
+    # removed from the auto-sync set and nothing overwrites it (OD-7).
+    if [[ -f "$dst" ]]; then P3_STATE=customized; else P3_STATE=missing; fi
+    return 0
+  fi
+  if [[ "$has_key" != 1 ]]; then
+    [[ -f "$dst" ]] && P3_STATE=ambiguous || P3_STATE=new
+    return 0
+  fi
+  # A key with no deployed file (or no kit source) is the orphan row: the
+  # lock entry is the only proof of kit origin, so the backup/prune path owns it.
+  if [[ ! -f "$dst" || ! -f "$src" ]]; then P3_STATE=missing; return 0; fi
+  [[ -n "$P3_BASELINE" && -n "$P3_DEPLOYED" && -n "$P3_KIT_HASH" ]] || return 0
+  if [[ "$P3_DEPLOYED" == "$P3_BASELINE" ]]; then
+    P3_STATE=untouched
+  elif [[ "$P3_DEPLOYED" == "$P3_KIT_HASH" ]]; then
+    P3_STATE=convergent
+  else
+    P3_STATE=customized
+  fi
+}
+
+# p3_action STATE : the prescribed action text for a classifier result.
+p3_action() {
+  case "$1" in
+    new)         echo "install + baseline (fresh adoption)" ;;
+    untouched)   echo "regenerate in place + re-baseline (now served globally / updated)" ;;
+    convergent)  echo "adopt: re-baseline (the edit converged with the current kit)" ;;
+    customized)  echo "keep the customized copy as a shadow (customized:true, auto_sync:false), nothing overwritten" ;;
+    missing)     echo "orphan: back up the lock entry + prune the key, never recreate over a deliberate deletion" ;;
+    ambiguous)   echo "FAIL-CLOSED: unclassifiable — report + skip, no file touched" ;;
+    *)           echo "unknown state — report + skip" ;;
+  esac
+}
+
+# p3_unit_for REL SRC DST : the comparison unit for this file, named exactly
+# as in the unit table (a new file kind must pick its unit there first).
+p3_unit_for() {
+  local rel="$1" src="$2" dst="$3"
+  if [[ "$(_lock_key_kind "$rel")" == rules ]]; then
+    if [[ "$rel" == CONVENTIONS.md || "$rel" == RULES.md ]] \
+        && grep -q -E "$_RULES_MARKER" "$src" 2>/dev/null \
+        && [[ -f "$dst" ]] && grep -q -E "$_RULES_MARKER" "$dst" 2>/dev/null; then
+      echo _rules_prefix_hash
+    else
+      echo _raw_hash
+    fi
+  else
+    echo _body_hash
+  fi
+}
+
+# p3_mark_shadow REL : customized always wins (OD-7). No file is written;
+# the lock flag removes the key from the auto-sync set and --doctor reports
+# the skew on every later run.
+p3_mark_shadow() {
+  local rel="$1"
+  lock_set "$rel" customized true
+  lock_set "$rel" auto_sync false
+  MIGRATION_REPORT+=("$rel: customized → shadow kept; lock customized:true + auto_sync:false (excluded from auto-sync); --doctor flags shadows global v$KIT_VERSION")
+}
+
+# p3_prune_orphan REL DST : missing-file row. A deployed file is preserved in
+# the backup dir before removal (the kit source is gone); a missing file is
+# never recreated. The lock entry is archived by _prune_key.
+p3_prune_orphan() {
+  local rel="$1" dst="$2"
+  if [[ -f "$dst" ]] && ! _path_has_symlink "$TARGET" "$dst"; then
+    if _ensure_backup_dir && mkdir -p "$BACKUP_DIR/$(dirname "$rel")" 2>/dev/null \
+        && cp "$dst" "$BACKUP_DIR/$rel" 2>/dev/null && rm -f "$dst"; then
+      _prune_key "$rel"
+      MIGRATION_REPORT+=("$rel: missing → orphan: deployed file backed up to $BACKUP_DIR/$rel and removed; key pruned")
+      return 0
+    fi
+  fi
+  if _prune_key "$rel"; then
+    MIGRATION_REPORT+=("$rel: missing → orphan: lock entry archived, key pruned, no file recreated")
+  else
+    MIGRATION_REPORT+=("$rel: missing → orphan: COULD NOT prune the key (reported; no file recreated)")
+  fi
+}
+
+# p3_skip_ambiguous REL : the fail-closed row — reported, skipped, no write.
+p3_skip_ambiguous() {
+  MIGRATION_REPORT+=("$1: AMBIGUOUS → unclassifiable, skipped, no file touched")
+  MIGRATION_AMBIGUOUS=1
+}
+
+# p3_sync_managed SRC DST REL HAS_MODEL AGENT : the --update entry point for
+# one managed file with the migration table enabled. The three exceptional
+# states are handled here; new/untouched/convergent go through the existing
+# sync, which installs/regenerates/re-baselines with the kit's own machinery.
+p3_sync_managed() {
+  local src="$1" dst="$2" rel="$3" has_model="$4" agent="$5"
+  local hash_cmd outcome="done"
+  hash_cmd="$(p3_unit_for "$rel" "$src" "$dst")"
+  p3_classify "$rel" "$src" "$dst" "$LOCK_FILE" "$hash_cmd"
+  case "$P3_STATE" in
+    customized) p3_mark_shadow "$rel"; return 0 ;;
+    missing)    p3_prune_orphan "$rel" "$dst"; return 0 ;;
+    ambiguous)  p3_skip_ambiguous "$rel"; return 0 ;;
+  esac
+  update_sync_managed "$src" "$dst" "$rel" "$has_model" "$agent"
+  if [[ " ${updated_body[*]} " == *" $rel "* ]]; then
+    outcome="regenerated"
+  elif [[ " ${copied[*]} " == *" $rel "* ]]; then
+    outcome="installed"
+  elif [[ " ${up_to_date[*]} " == *" $rel "* ]]; then
+    outcome="already current, no write"
+  elif [[ "$P3_STATE" == new && ! -f "$dst" ]]; then
+    outcome="FAILED (see warnings)"
+  fi
+  MIGRATION_REPORT+=("$rel: $P3_STATE → $(p3_action "$P3_STATE") [$outcome]")
+}
+
+# p3_check : read-only classification report (--check). No lock init, no
+# directory creation, no file write: the same classifier, previewed.
+p3_check() {
+  local rel src dst base kind hash_cmd ambiguous=0
+  local -a keys=()
+  echo "=== dev-workflow-kit: §3.6 classification (--check) for $TARGET ==="
+  if [[ -f "$LOCK_FILE" ]]; then
+    while IFS= read -r -d '' rel; do
+      [[ -n "$rel" ]] && keys+=("$rel")
+    done < <(jq -j '.files | keys[] | ., "\u0000"' "$LOCK_FILE" 2>/dev/null || true)
+  fi
+  for src in "$AGENT_SRC_DIR"/*.md; do
+    [[ -e "$src" ]] || continue
+    rel="agent/$(basename "$src")"
+    [[ " ${keys[*]} " == *" $rel "* ]] || keys+=("$rel")
+  done
+  for rel in "${keys[@]}"; do
+    kind="$(_lock_key_kind "$rel")"
+    # The git hook is owned by sync_hook, not by the per-file state table.
+    [[ "$kind" == hook ]] && continue
+    case "$kind" in
+      agent)   src="$AGENT_SRC_DIR/${rel#agent/}"; base="$AGENT_DST_DIR"; dst="$base/${rel#agent/}" ;;
+      command) src="$COMMAND_SRC_DIR/${rel#command/}"; base="$COMMAND_DST_DIR"; dst="$base/${rel#command/}" ;;
+      skill)   src="$KIT_DIR/workflow/skill/${rel#skill/}"; base="$TARGET/.opencode"; dst="$base/$rel" ;;
+      rules)   src="$KIT_DIR/workflow/templates/$rel"; base="$TARGET"; dst="$base/$rel" ;;
+      none)    printf '%s: ambiguous → %s\n' "$rel" "$(p3_action ambiguous)"; ambiguous=1; continue ;;
+    esac
+    hash_cmd="$(p3_unit_for "$rel" "$src" "$dst")"
+    p3_classify "$rel" "$src" "$dst" "$LOCK_FILE" "$hash_cmd"
+    printf '%s: %s → %s\n' "$rel" "$P3_STATE" "$(p3_action "$P3_STATE")"
+    [[ "$P3_STATE" == ambiguous ]] && ambiguous=1
+  done
+  if [[ $ambiguous -eq 1 ]]; then
+    echo "--check: unclassifiable state(s) — no file was touched; resolve them before --update --migrate."
+    return 1
+  fi
+  echo "--check: every managed file classified; no writes."
+  return 0
+}
+
+# p3_doctor_line REL : the doctor view of the same classifier. Drift is
+# never silent: shadows and orphans are DRIFT, convergent adoptions INFO.
+p3_doctor_line() {
+  local rel="$1" kind src dst base hash_cmd
+  kind="$(_lock_key_kind "$rel")"
+  [[ "$kind" == hook || "$kind" == none ]] && return 0
+  case "$kind" in
+    agent)   src="$AGENT_SRC_DIR/${rel#agent/}"; base="$AGENT_DST_DIR"; dst="$base/${rel#agent/}" ;;
+    command) src="$COMMAND_SRC_DIR/${rel#command/}"; base="$COMMAND_DST_DIR"; dst="$base/${rel#command/}" ;;
+    skill)   src="$KIT_DIR/workflow/skill/${rel#skill/}"; base="$TARGET/.opencode"; dst="$base/$rel" ;;
+    rules)   src="$KIT_DIR/workflow/templates/$rel"; base="$TARGET"; dst="$base/$rel" ;;
+  esac
+  hash_cmd="$(p3_unit_for "$rel" "$src" "$dst")"
+  p3_classify "$rel" "$src" "$dst" "$LOCK_FILE" "$hash_cmd"
+  case "$P3_STATE" in
+    customized)
+      _doc_drift "$rel: customized, shadows global v$KIT_VERSION — kept by OD-7; excluded from auto-sync, nothing overwrites it" ;;
+    missing)
+      _doc_drift "$rel: orphan — tracked file missing or kit source gone; --update --migrate backs up the lock entry and prunes the key (never silently recreates)" ;;
+    convergent)
+      _doc_info "$rel: convergent — body equals kit v$KIT_VERSION; --update adopts and re-baselines" ;;
+    ambiguous)
+      _doc_drift "$rel: unclassifiable state — the migration skips it; no file touched" ;;
+  esac
 }
 
 # run_doctor : --doctor, the read-only drift report. Writes nothing — no lock
@@ -2110,10 +2424,13 @@ run_doctor() {
     fi
     # The git hook is checked by the hook section below, not as a tracked file.
     [[ "$kind" == hook ]] && continue
+    # P3 §3.6 view of this file: shadows, orphans and convergent adoptions
+    # must never be silent. Read-only — the classifier writes nothing.
+    p3_doctor_line "$rel"
     if [[ "$kind" == rules ]]; then
       src="$KIT_DIR/workflow/templates/$rel"; dst="$TARGET/$rel"
       if [[ ! -f "$src" ]]; then _doc_drift "$rel: orphan lock key — the kit no longer ships it"; continue; fi
-      if [[ ! -f "$dst" ]]; then _doc_drift "$rel: tracked file missing (--update restores it)"; continue; fi
+      if [[ ! -f "$dst" ]]; then _doc_drift "$rel: tracked file missing — --update never creates rule files (a deliberate deletion stays deleted); --update --migrate reports an orphan and prunes the key"; continue; fi
       if grep -q -E "$_RULES_MARKER" "$src" && grep -q -E "$_RULES_MARKER" "$dst"; then
         kit_hash="$(_rules_prefix_hash "$src")"; dep_hash="$(_rules_prefix_hash "$dst")"
       else
@@ -2147,7 +2464,7 @@ run_doctor() {
     fi
     if [[ ! -f "$dst" ]]; then
       if [[ -n "$(lock_get "$rel" body_sha256)" ]]; then
-        _doc_drift "$rel: tracked file missing (--update restores it)"
+        _doc_drift "$rel: tracked file missing — the lock records a baseline, so this may be a deliberate deletion; --update --migrate reports an orphan and prunes the key (never silently recreates)"
       else
         _doc_drift "$rel: not deployed (the kit ships it — --update installs it)"
       fi
@@ -2241,6 +2558,11 @@ if [[ $DOCTOR -eq 1 ]]; then
   exit $?
 fi
 
+if [[ $CHECK -eq 1 ]]; then
+  p3_check
+  exit $?
+fi
+
 if [[ $UPDATE -eq 1 ]]; then
   # Which components does this --update sync? Priority: --only wins (used to
   # ADD a component later); else the lock's "components" array (recorded by
@@ -2323,13 +2645,21 @@ if [[ $UPDATE -eq 1 ]]; then
 
   # Core /apprentice command: synced in BOTH modes, never gated on the usage
   # component or --only selection (same body-hash/3-way contract as the skill).
-  update_sync_managed "$COMMAND_SRC_DIR/apprentice.md" "$COMMAND_DST_DIR/apprentice.md" "command/apprentice.md" 0 ""
+  if [[ $MIGRATE -eq 1 ]]; then
+    p3_sync_managed "$COMMAND_SRC_DIR/apprentice.md" "$COMMAND_DST_DIR/apprentice.md" "command/apprentice.md" 0 ""
+  else
+    update_sync_managed "$COMMAND_SRC_DIR/apprentice.md" "$COMMAND_DST_DIR/apprentice.md" "command/apprentice.md" 0 ""
+  fi
 
   if [[ $U_WF -eq 1 || ($GLOBAL_MODE -eq 1 && $U_ROSTER -eq 1) ]]; then
     shopt -s nullglob
     for src in "$AGENT_SRC_DIR"/*.md; do
       name="$(basename "$src" .md)"
-      update_sync_managed "$src" "$AGENT_DST_DIR/$(basename "$src")" "agent/$(basename "$src")" 1 "$name"
+      if [[ $MIGRATE -eq 1 ]]; then
+        p3_sync_managed "$src" "$AGENT_DST_DIR/$(basename "$src")" "agent/$(basename "$src")" 1 "$name"
+      else
+        update_sync_managed "$src" "$AGENT_DST_DIR/$(basename "$src")" "agent/$(basename "$src")" 1 "$name"
+      fi
     done
     shopt -u nullglob
   fi
@@ -2338,7 +2668,11 @@ if [[ $UPDATE -eq 1 ]]; then
     warn_shadowed_agents
   else
     if [[ $U_WF -eq 1 ]]; then
-      update_sync_managed "$KIT_DIR/workflow/skill/dev-workflow/SKILL.md" "$TARGET/.opencode/skill/dev-workflow/SKILL.md" "skill/dev-workflow/SKILL.md" 0 ""
+      if [[ $MIGRATE -eq 1 ]]; then
+        p3_sync_managed "$KIT_DIR/workflow/skill/dev-workflow/SKILL.md" "$TARGET/.opencode/skill/dev-workflow/SKILL.md" "skill/dev-workflow/SKILL.md" 0 ""
+      else
+        update_sync_managed "$KIT_DIR/workflow/skill/dev-workflow/SKILL.md" "$TARGET/.opencode/skill/dev-workflow/SKILL.md" "skill/dev-workflow/SKILL.md" 0 ""
+      fi
       sync_hook
 
       # Kit-authored rule/convention files — same "ours vs theirs" sync as the
@@ -2409,6 +2743,10 @@ if [[ $UPDATE -eq 1 ]]; then
     echo "WARNING:"
     printf '  ! %s\n' "${warnings[@]}"
   fi
+  if [[ ${#MIGRATION_REPORT[@]} -gt 0 ]]; then
+    echo "§3.6 migration (state → action):"
+    printf '  - %s\n' "${MIGRATION_REPORT[@]}"
+  fi
   # Closing version line: "now at" when this run synced at least one file or
   # rewrote the lock (baselines, model records, bootstrap creation);
   # "already at" otherwise.
@@ -2430,6 +2768,10 @@ if [[ $UPDATE -eq 1 ]]; then
     echo "Done. Global roster synced into $TARGET (lock: ${LOCK_FILE#$TARGET/})."
   else
     echo "Done. Project-state files (dev-workflow.json, TODO.md, SPEC.md, INPROGRESS.md, CHANGELOG.md, DESIGNS.md) are never touched by --update. Commit ${LOCK_FILE#$TARGET/} so updates stay deterministic across machines and CI."
+  fi
+  if [[ $MIGRATE -eq 1 && $MIGRATION_AMBIGUOUS -eq 1 ]]; then
+    echo "init: --migrate: unclassifiable state(s) were skipped — fail-closed; no ambiguous file was touched. Resolve the reported cases and re-run." >&2
+    exit 1
   fi
   exit 0
 fi
