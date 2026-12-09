@@ -107,7 +107,7 @@ github-copilot is not honored (no cost drop), only `xhigh` raises the price.
 
 ## Per-role rationale
 
-### impl — `fireworks-ai/accounts/fireworks/models/hy4-flash` (family: hy4, no variant)
+### implementation — `fireworks-ai/accounts/fireworks/models/hy4-flash` (family: hy4, no variant)
 
 The bulk implementer: most tokens spent in a session end up here, so this is
 where cheapness matters most. hy4-flash took the seat from haiku-5.5 in the
@@ -143,7 +143,7 @@ model; those numbers are that eval's, not the current seat's. Fallback
 reviewer for hy4-produced work: minimax-m3p1-flash `xhigh` (IR 4.33 on the
 earlier grid), then strong-review (sonnet `medium`) for a deeper pass.
 
-### explore — `fireworks-ai/accounts/fireworks/models/hy4-flash` (family: hy4, no variant)
+### cheap-explore — `fireworks-ai/accounts/fireworks/models/hy4-flash` (family: hy4, no variant)
 
 Read-only localization work: find symbols, trace a flow, correlate substantial
 code or documentation, summarize. High volume, low stakes, cheapest acceptable
@@ -173,7 +173,7 @@ stops there. Fallback if the floor regresses: inkling-2-small `default`
 (DR2 8.5), then muse-spark-open `max`; never a model from the design
 producer's family.
 
-### deep — `github-copilot/claude-opus-5.5` (family: claude)
+### deep-consult — `github-copilot/claude-opus-5.5` (family: claude)
 
 Consult rung, run only on the human's explicit per-occurrence authorization
 (SKILL.md §1 deep-gate); not on the escalation ladder — when the cheap →
@@ -401,10 +401,10 @@ scale, so check the `variant:` line manually.
 A replacement is a reasonable equivalent when:
 
 1. **Same role** — it must serve the same step of the pipeline (cheap bulk
-   work for impl/explore, cross-lineage checking for review, top reasoning
-   for deep).
-2. **Comparable cost per MTok** — for impl/review/explore, cheaper is the
-   point; do not "upgrade" a bulk role to a premium model.
+   work for `cheap-code`/`cheap-explore`, cross-lineage checking for
+   `cheap-review`, top reasoning for the deep tier).
+2. **Comparable cost per MTok** — for `cheap-code`/`cheap-review`/`cheap-explore`,
+   cheaper is the point; do not "upgrade" a bulk role to a premium model.
 3. **Lineage** — for review, keep a lineage different from impl's (shared
    blind spots defeat the review step). For the other roles, lineage is free
    to change.

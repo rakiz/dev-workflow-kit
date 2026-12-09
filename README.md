@@ -224,7 +224,7 @@ Nothing project-specific is touched by `--global`: no skill, no pre-commit hook,
 
 ## Default models
 
-The kit ships default models per agent role in [models.json](roster/models.json) (impl runs a cheap bulk model, review runs a different model lineage than impl to avoid shared blind spots, deep gets the expensive reasoning model). [init.sh](init.sh) injects these into freshly copied agents — [models.json](roster/models.json) is the single source of truth, edit it to change the defaults. Several roles also pin a reasoning-effort `variant` (some pin `none`, others `low`/`high`/`medium`) — see [MODELS.md](roster/MODELS.md).
+The kit ships default models per agent role in [models.json](roster/models.json) (impl runs a cheap bulk model, review runs a different model lineage than impl to avoid shared blind spots, the deep tier gets the expensive reasoning model). [init.sh](init.sh) injects these into freshly copied agents — [models.json](roster/models.json) is the single source of truth, edit it to change the defaults. Several roles also pin a reasoning-effort `variant` (some pin `none`, others `low`/`high`/`medium`) — see [MODELS.md](roster/MODELS.md).
 
 At install time, if the `opencode` CLI is available, each freshly copied agent's model is checked against its provider's model list (`opencode models <provider>`):
 

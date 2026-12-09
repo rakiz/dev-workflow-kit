@@ -159,10 +159,10 @@ cat <<'EOF'
 dev-workflow-kit — install the dev-workflow agents/skill/templates (project
 mode) or the session-agent roster (global mode).
 TWO MODES
-1. Project mode — into a git repo: the five pipeline agents
-   (agent/{deep,design-review,explore,impl,review}.md), the dev-workflow
-   skill, the pre-commit hook, and the templates (dev-workflow.json,
-   TODO/SPEC/INPROGRESS/CHANGELOG/DESIGNS/CONVENTIONS.md).
+1. Project mode — into a git repo: the dev-workflow skill, the pre-commit
+   hook, and the templates (dev-workflow.json,
+   TODO/SPEC/INPROGRESS/CHANGELOG/DESIGNS/CONVENTIONS.md). The project agents
+   retired at P3; use --global for the session roster.
    From the kit:      ./init.sh [--flags] /path/to/target-project
    From the project:  /path/to/dev-workflow-kit/init.sh [--flags]
    (no target argument: the current directory is the target)
@@ -310,9 +310,13 @@ roster_build_check() {
 #      so a shipped file name the lock would refuse fails the check;
 #   4. the generated roster artifacts match models.json (build.sh --check);
 #   5. no retired name survives in the shipped text: RETIRED_NAME_PATTERNS is
-#      grep'd (-E) over workflow/skill/, workflow/templates/, workflow/agent/*.md,
-#      roster/global-agent/*.md and workflow/hooks/pre-commit.sh. A hit fails
-#      unless RETIRED_NAME_WHITELIST exempts it (`path:regex`, empty today);
+#      generated from models.json (every `retired` entry and every OLD side of
+#      the `renamed` map) and grep'd (-E) over the shipped surfaces — skills,
+#      templates, commands, prompts, generated roster artifacts, README,
+#      LEADERBOARD.html and scripts. Historical surfaces (CHANGELOG, docs/),
+#      the maps themselves and init.sh are OUT of scope by file list, not by
+#      whitelist. A hit fails unless RETIRED_NAME_WHITELIST exempts it
+#      (`path:regex`, empty today);
 #   6. the kit root holds only the allowed *.md (README, CHANGELOG and this
 #      repo's own RULES.md, TODO.md and INPROGRESS.md — not the shipped
 #      templates; the owner journal moved to gitignored scratch/ in P3).
@@ -384,34 +388,81 @@ self_check() {
     while IFS= read -r _rl; do kit_bad+=("    $_rl"); done <<<"$roster_msg"
   fi
 
-  # 5. retired names. P3 generates this list from the models.json renamed/
-  # retired maps plus the generic §5A.3 tokens; seeded with the two names that
-  # shipped text still carried.
-  local -a RETIRED_NAME_PATTERNS=(
-    '\bstrong-design-review-alternative2\b'
-    '\bcompanions_exist\b'
-  )
+  # 5. retired names. Patterns are derived from models.json: every `retired`
+  # entry plus every OLD side of the `renamed` map is a forbidden token in
+  # shipped text (13 tokens today). Long tokens match as whole hyphen-safe
+  # tokens; the five short generic tokens (impl, review, design-review,
+  # explore, deep) are matched only in agent context (backticked,
+  # `agent/<name>.md`, `@<name>`, `subagent_type: "<name>"`) because they are
+  # ordinary English words / tier labels otherwise (plan §5A.3, OQ9).
+  # A missing/unreadable map fails closed — never a silently empty scan.
+  local -a RETIRED_NAME_PATTERNS=()
+  local _maps="" _entry _tok _bt='`'
+  if _maps="$(jq -r '.retired[]?, (.renamed | keys[]?)' "$KIT_DIR/roster/models.json" 2>/dev/null)"; then
+    while IFS= read -r _entry; do
+      [[ -z "$_entry" ]] && continue
+      _tok="$_entry"
+      case "$_tok" in
+        impl|review|design-review|explore|deep)
+          RETIRED_NAME_PATTERNS+=("${_bt}${_tok}${_bt}")
+          RETIRED_NAME_PATTERNS+=("agent/${_tok}\\.md")
+          RETIRED_NAME_PATTERNS+=("@${_tok}(\$|[^[:alnum:]_-])")
+          RETIRED_NAME_PATTERNS+=("subagent_type: *\"?${_tok}(\$|[^[:alnum:]_-])")
+          ;;
+        *)
+          RETIRED_NAME_PATTERNS+=("(^|[^[:alnum:]_-])${_tok}($|[^[:alnum:]_-])")
+          ;;
+      esac
+    done <<< "$_maps"
+  else
+    kit_bad+=("retired-name scan: cannot read renamed/retired maps from roster/models.json")
+  fi
+  [[ ${#RETIRED_NAME_PATTERNS[@]} -gt 0 ]] || \
+    kit_bad+=("retired-name scan: no patterns derived from roster/models.json (empty maps?)")
+  # legacy token from the pre-P3 scan; not a rung name, but still forbidden.
+  RETIRED_NAME_PATTERNS+=('(^|[^[:alnum:]_-])companions_exist($|[^[:alnum:]_-])')
   # path:regex exemptions for legal mentions (path relative to the kit root).
+  # Empty: the legal-mention surfaces (CHANGELOG, docs/, TODO.md, the maps)
+  # are outside the scan file list, so no whitelist entry is needed.
   local -a RETIRED_NAME_WHITELIST=()
   local -a scan=()
   local pat hitline exempt w wpath wre
-  while IFS= read -r f; do scan+=("$f"); done < <(find "$KIT_DIR/workflow/skill" "$KIT_DIR/workflow/templates" -type f 2>/dev/null)
-  for f in "$KIT_DIR/workflow/agent/"*.md "$KIT_DIR/roster/global-agent/"*.md "$KIT_DIR/workflow/hooks/pre-commit.sh"; do
+  while IFS= read -r f; do scan+=("$f"); done < <(
+    find "$KIT_DIR/workflow/skill" "$KIT_DIR/workflow/templates" \
+         "$KIT_DIR/command" "$KIT_DIR/roster/templates" -type f 2>/dev/null
+  )
+  for f in \
+    "$KIT_DIR/README.md" "$KIT_DIR/LEADERBOARD.html" \
+    "$KIT_DIR/roster/MODELS.md" "$KIT_DIR/roster/injected-preview.md" \
+    "$KIT_DIR/roster/build.sh" "$KIT_DIR/workflow/hooks/pre-commit.sh"; do
     [[ -e "$f" ]] && scan+=("$f")
+  done
+  for f in "$KIT_DIR/roster/fragments/"* "$KIT_DIR/scripts/"* \
+           "$KIT_DIR/workflow/agent/"*.md "$KIT_DIR/roster/global-agent/"*.md; do
+    [[ -e "$f" ]] && scan+=("$f")
+  done
+  # One combined grep per file (a grep per pattern per file would spawn
+  # >1000 processes); classify each hit in-memory against the pattern list.
+  local combined="" matched
+  for pat in "${RETIRED_NAME_PATTERNS[@]}"; do
+    combined+="${combined:+|}($pat)"
   done
   for f in ${scan[@]+"${scan[@]}"}; do
     rel="${f#"$KIT_DIR"/}"
-    for pat in "${RETIRED_NAME_PATTERNS[@]}"; do
-      while IFS= read -r hitline; do
-        [[ -z "$hitline" ]] && continue
-        exempt=0
-        for w in ${RETIRED_NAME_WHITELIST[@]+"${RETIRED_NAME_WHITELIST[@]}"}; do
-          wpath="${w%%:*}"; wre="${w#*:}"
-          if [[ "$wpath" == "$rel" ]] && grep -qE -- "$wre" <<<"${hitline#*:}"; then exempt=1; break; fi
-        done
-        [[ $exempt -eq 0 ]] && kit_bad+=("retired name matches /$pat/ at $rel:$hitline")
-      done < <(grep -nE -- "$pat" "$f" 2>/dev/null)
-    done
+    while IFS= read -r hitline; do
+      [[ -z "$hitline" ]] && continue
+      matched=""
+      for pat in "${RETIRED_NAME_PATTERNS[@]}"; do
+        if [[ "${hitline#*:}" =~ $pat ]]; then matched="$pat"; break; fi
+      done
+      [[ -z "$matched" ]] && continue
+      exempt=0
+      for w in ${RETIRED_NAME_WHITELIST[@]+"${RETIRED_NAME_WHITELIST[@]}"}; do
+        wpath="${w%%:*}"; wre="${w#*:}"
+        if [[ "$wpath" == "$rel" ]] && [[ "${hitline#*:}" =~ $wre ]]; then exempt=1; break; fi
+      done
+      [[ $exempt -eq 0 ]] && kit_bad+=("retired name matches /$matched/ at $rel:$hitline")
+    done < <(grep -nE -- "$combined" "$f" 2>/dev/null)
   done
 
   # 6. root-level *.md: the kit root keeps only its tracked docs. The owner
