@@ -659,7 +659,7 @@ records instead of the DB. When `/dwk` ships (P1), the kit's gitignored
 | Owner journal, backlog, media | `scratch/` (gitignored) or private repo | no |
 | (not a doc) usage data | `~/.local/share/dev-workflow-kit/usage/*.jsonl` — data, outside every repo | no |
 
-**Root `.md` rule:** the root may hold only `README.md` and `CHANGELOG.md`.
+**Root `.md` rule:** the root may hold only `README.md` and `CHANGELOG.md`. [superseded 0.10.0: root docs now README, CHANGELOG, AUTONOMOUS-RUN, RULES, TODO, INPROGRESS]
 `init.sh --self-check` lists root `*.md` and fails on any other name
 (symmetric with the retired-name check; cheap). `docs/` becomes tracked (`plans/`,
 `history/`); new gitignored `scratch/`.

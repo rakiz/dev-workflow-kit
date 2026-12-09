@@ -383,10 +383,10 @@ The global roster carries its variant defaults in `roster/models.json`'s
 `"global"` section; the deployed pins are the measured arms from the
 2026-12-04 campaign (older eval-day pins appear in the dated history above):
 
-- **No `variant` entry:** `cheap-code`, `cheap-mech`, `cheap-design-review`
-  (all hy4-flash), `strong-code` and `strong-design-review-alternative`
-  (inkling-2-small), `strong-code-alternative2`, `strong-design-alternative2`
-  and `deep` (opus).
+- **No `variant` entry (9 roles):** `cheap-code`, `cheap-mech`, `cheap-design-review`
+  (all hy4-flash), `cheap-review` (ultramarine-1-flash-us), `strong-code` and
+  `strong-design-review-alternative` (inkling-2-small), `strong-code-alternative2`,
+  `strong-design-alternative2` and `deep` (opus).
 - **Pinned:** `cheap-design` haiku `medium` (D 8.08), `strong-code-alternative`
   haiku `high` (I2 8.83), `strong-review` sonnet `medium` (IR 4.75),
   `strong-review-alternative` qwen4-max `high` (IR 4.0),

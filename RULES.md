@@ -9,7 +9,7 @@ Rules for developing THIS repository — the templates shipped to consumer proje
 3. **Pushes (R3).** Each push MUST have its own explicit authorization. Pushes MUST NOT be batched, inferred from a commit authorization, or inferred from an earlier push.
 4. **History (R4).** History MUST be forward-only: no rewrites, no force-push, no interactive rebase of published commits. A correction lands as a new commit.
 5. **Scope (R5).** Changes MUST stay within the touched files. No opportunistic refactor, adjacent fix or "while I'm at it" edit without an explicit owner yes.
-6. **Language (R6).** All tracked files, agent prompts, comments and config MUST be written in English, regardless of the conversation language.
+6. **Language (R6).** All tracked files, agent prompts, comments and config MUST be written in English, regardless of the conversation language, except verbatim historical/archival content (e.g. docs/history/2026-12-04-roster-proposal.md, moved as evidence).
 7. **Deep consults (R7).** A deep (opus) consult MUST NOT be a default rung; it requires the human's explicit authorization for that occurrence.
 8. **Templates (R8).** Shipped templates under `workflow/templates/` MUST NOT be edited to suit one consumer project; project-specific choices belong in that project's own copy.
 9. **Hygiene (R9).** Tracked files MUST NOT contain secrets, machine-specific paths or personal identity (the LICENSE copyright line excepted — it is the owner's deliberate authorship claim). Machine-specific config stays local and gitignored.

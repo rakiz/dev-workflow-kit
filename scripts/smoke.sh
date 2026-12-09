@@ -7,7 +7,7 @@
 # global roster runs with OPENCODE_CONFIG_DIR pointed at a fresh temp dir, and
 # the project install runs in a fresh git repo. Checks:
 #   1. global: fresh install -> --update twice -> --doctor; afterwards exactly
-#      16 agents, a lock file, no *.dev-workflow-kit-new/-prev sibling and no
+#      17 agents, a lock file, no *.dev-workflow-kit-new/-prev sibling and no
 #      backup directory (a clean install must leave none of them behind);
 #   2. project: fresh install -> --update twice -> --doctor, same assertions
 #      (the workflow agents and skill, no siblings, no backups);
