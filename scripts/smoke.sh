@@ -99,7 +99,7 @@ else
     "agent/cheap-code.md|agent"
     "agent/deep.md|agent"
     "skill/dev-workflow/SKILL.md|skill"
-    "skill/pr-review/x/y.md|skill"
+    "skill/scratch-workflow/extra/x.md|skill"
     "command/apprentice.md|command"
     "CONVENTIONS.md|rules"
     "RULES.go.md|rules"

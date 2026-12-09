@@ -199,9 +199,6 @@ FLAGS
                                   (project mode default).
                       roster    : session agents, roster/global-agent/*.md
                                   (global mode default).
-                      pr-review : PR-review skill (workflow/skill/pr-review/), project
-                                  mode; skipped with a warning when this kit
-                                  does not ship it yet.
                       Without --only: workflow (project) / roster (global).
 
 UPDATE (--update) SEMANTICS
@@ -219,7 +216,7 @@ UPDATE (--update) SEMANTICS
     to a timestamped dev-workflow-kit-backup/ dir next to the lock first — or
     pruned from the lock when no file is left. Only lock-proven files.
   - Respects installed components: the lock's "components" array limits
-    a plain --update. Add a component with --update --only=pr-review
+    a plain --update. Add a component with --update --only=workflow
     (installs it, adds it to the lock). Old locks (no field): all files.
 
 MIGRATION (--update --migrate / --check), P3 §3.6
@@ -265,7 +262,6 @@ EXAMPLES
   ./init.sh --global                          # session roster
   ./init.sh --only=workflow /path/to/project  # selective install
   ./init.sh --update /path/to/project         # sync kit-managed files
-  ./init.sh --update --only=pr-review         # add a component later
 
 MORE: README.md (usage, global roster) and roster/MODELS.md (roster rationale, 4-tier model grid).
 EOF
@@ -317,9 +313,9 @@ roster_build_check() {
 #      grep'd (-E) over workflow/skill/, workflow/templates/, workflow/agent/*.md,
 #      roster/global-agent/*.md and workflow/hooks/pre-commit.sh. A hit fails
 #      unless RETIRED_NAME_WHITELIST exempts it (`path:regex`, empty today);
-#   6. the kit root holds only the allowed *.md (README, CHANGELOG,
-#      AUTONOMOUS-RUN.md until P3 moves it, and this repo's own RULES.md,
-#      TODO.md and INPROGRESS.md — not the shipped templates).
+#   6. the kit root holds only the allowed *.md (README, CHANGELOG and this
+#      repo's own RULES.md, TODO.md and INPROGRESS.md — not the shipped
+#      templates; the owner journal moved to gitignored scratch/ in P3).
 # Lists every failure and exits 1; prints OK and exits 0 otherwise.
 self_check() {
   local p tok errors=0 f rel
@@ -329,6 +325,9 @@ self_check() {
   local -a required=(
     "$KIT_DIR/workflow/skill/dev-workflow"
     "$KIT_DIR/workflow/skill/dev-workflow/SKILL.md"
+    "$KIT_DIR/workflow/skill/scratch-workflow"
+    "$KIT_DIR/workflow/skill/scratch-workflow/SKILL.md"
+    "$KIT_DIR/roster/templates/PREAUTH.md"
     "$KIT_DIR/command/apprentice.md"
     "$KIT_DIR/workflow/agent"
     "$KIT_DIR/roster/global-agent"
@@ -372,12 +371,8 @@ self_check() {
     [[ -e "$f" ]] && derived+=("agent/$(basename "$f")")
   done
   derived+=("skill/dev-workflow/SKILL.md")
+  derived+=("skill/scratch-workflow/SKILL.md")
   derived+=("command/apprentice.md")
-  if [[ -d "$KIT_DIR/workflow/skill/pr-review" ]]; then
-    while IFS= read -r rel; do
-      derived+=("skill/pr-review/${rel#./}")
-    done < <(cd "$KIT_DIR/workflow/skill/pr-review" && find . -type f)
-  fi
   derived+=("${RULES_KEYS[@]}")
   for rel in "${derived[@]}"; do
     [[ "$(_lock_key_kind "$rel")" == none ]] && kit_bad+=("$rel")
@@ -421,15 +416,15 @@ self_check() {
     done
   done
 
-  # 6. root-level *.md: the kit root keeps only its tracked docs.
-  # AUTONOMOUS-RUN.md is allowed only until P3 moves it.
-  local -a root_allowed=(README.md CHANGELOG.md AUTONOMOUS-RUN.md RULES.md TODO.md INPROGRESS.md) # AUTONOMOUS-RUN.md (until P3); RULES/TODO/INPROGRESS are this repo's own
+  # 6. root-level *.md: the kit root keeps only its tracked docs. The owner
+  # journal moved to gitignored scratch/ in P3 (plan §5, D-A4).
+  local -a root_allowed=(README.md CHANGELOG.md RULES.md TODO.md INPROGRESS.md) # RULES/TODO/INPROGRESS are this repo's own
   for f in "$KIT_DIR/"*.md; do
     [[ -e "$f" ]] || continue
     rel="$(basename "$f")"
     exempt=0
     for w in "${root_allowed[@]}"; do [[ "$rel" == "$w" ]] && exempt=1; done
-    [[ $exempt -eq 1 ]] || kit_bad+=("root-level doc not allowed at the kit root: $rel (allowed: README.md, CHANGELOG.md, AUTONOMOUS-RUN.md until P3, RULES.md, TODO.md, INPROGRESS.md)")
+    [[ $exempt -eq 1 ]] || kit_bad+=("root-level doc not allowed at the kit root: $rel (allowed: README.md, CHANGELOG.md, RULES.md, TODO.md, INPROGRESS.md)")
   done
 
   if [[ ${#missing[@]} -gt 0 || ${#bad_keys[@]} -gt 0 || ${#kit_bad[@]} -gt 0 ]]; then
@@ -460,7 +455,7 @@ RULES_KEYS=(CONVENTIONS.md RULES.md CONVENTIONS.cpp.md CONVENTIONS.cpp23.md CONV
 # checks each against the lock namespace. It is maintained by hand: a new
 # lock key shape must be added here. The install paths that write agent/ and
 # skill/ keys build them from the same shapes (agent/<name>.md, skill/...).
-LOCK_KEY_MANIFEST=("agent/<name>.md" "skill/dev-workflow/SKILL.md" "skill/pr-review/<file>" "command/<name>.md" "hook/pre-commit" "${RULES_KEYS[@]}")
+LOCK_KEY_MANIFEST=("agent/<name>.md" "skill/dev-workflow/SKILL.md" "skill/scratch-workflow/SKILL.md" "command/<name>.md" "hook/pre-commit" "${RULES_KEYS[@]}")
 
 # INJECTED_KEYS : the frontmatter keys and comment lines init.sh injects from
 # models.json. The STRIP side is derived from this list: _INJECTED_LINE_RE
@@ -515,24 +510,24 @@ for arg in "$@"; do
       IFS=, read -r -a _only_raw <<<"${arg#--only=}"
       for _c in "${_only_raw[@]}"; do
         case "$_c" in
-          workflow|roster|pr-review) ONLY_COMPONENTS+=("$_c") ;;
+          workflow|roster) ONLY_COMPONENTS+=("$_c") ;;
           *)
-            echo "init: --only accepts comma-separated workflow, roster or pr-review (got: '$_c')." >&2
+            echo "init: --only accepts comma-separated workflow or roster (got: '$_c')." >&2
             exit 1
             ;;
         esac
       done
-      [[ ${#ONLY_COMPONENTS[@]} -gt 0 ]] || { echo "init: --only needs at least one component (workflow, roster, pr-review)." >&2; exit 1; }
+      [[ ${#ONLY_COMPONENTS[@]} -gt 0 ]] || { echo "init: --only needs at least one component (workflow, roster)." >&2; exit 1; }
       ;;
     -*)
-      echo "Usage: $0 [--with-rules] [--companions=on|off] [--update] [--global] [--self-check] [--only=workflow,roster,pr-review] [/path/to/target-project]" >&2
+      echo "Usage: $0 [--with-rules] [--companions=on|off] [--update] [--global] [--self-check] [--only=workflow,roster] [/path/to/target-project]" >&2
       exit 1
       ;;
     *) positionals+=("$arg") ;;
   esac
 done
 if [[ ${#positionals[@]} -gt 1 ]]; then
-  echo "Usage: $0 [--with-rules] [--companions=on|off] [--update] [--global] [--only=workflow,roster,pr-review] [/path/to/target-project]" >&2
+  echo "Usage: $0 [--with-rules] [--companions=on|off] [--update] [--global] [--only=workflow,roster] [/path/to/target-project]" >&2
   exit 1
 fi
 
@@ -595,9 +590,9 @@ if [[ $GLOBAL_MODE -eq 1 && $DOCTOR -eq 0 && $SELF_CHECK -eq 0 && $CHECK -eq 0 ]
   fi
 fi
 
-# Component selection vs mode: workflow and pr-review are project-mode
-# components, roster is the global-mode component. Deduplicate the list so
-# the lock's components array stays clean.
+# Component selection vs mode: workflow is the project-mode component,
+# roster is the global-mode component. Deduplicate the list so the lock's
+# components array stays clean.
 if [[ $ONLY_GIVEN -eq 1 ]]; then
   ONLY_DEDUPED=()
   for _c in "${ONLY_COMPONENTS[@]}"; do
@@ -621,22 +616,12 @@ fi
 
 # Which components are in play for this run (used by both the install and
 # the --update paths to gate their steps).
-HAS_WF=0; HAS_ROSTER=0; HAS_PR=0
+HAS_WF=0; HAS_ROSTER=0
 for _c in "${ONLY_COMPONENTS[@]}"; do
   case "$_c" in
     workflow) HAS_WF=1 ;;
     roster)   HAS_ROSTER=1 ;;
-    pr-review) HAS_PR=1 ;;
   esac
-done
-
-# Effective selection: pr-review is only recordable in the lock when this
-# kit version actually ships workflow/skill/pr-review/ — recording a component the
-# kit cannot install would make every later --update warn about it forever.
-EFFECTIVE_COMPONENTS=()
-for _c in "${ONLY_COMPONENTS[@]}"; do
-  [[ "$_c" == "pr-review" && ! -d "$KIT_DIR/workflow/skill/pr-review" ]] && continue
-  EFFECTIVE_COMPONENTS+=("$_c")
 done
 
 if [[ $GLOBAL_MODE -eq 1 ]]; then
@@ -1028,8 +1013,8 @@ usage_remove() {
 #   unit               files                                  why
 #   _body_hash         agent/*.md (both modes), skill/        injected keys stripped
 #                      dev-workflow/SKILL.md, skill/          (INJECTED_KEYS) so a
-#                      pr-review/*, command/*.md              model refresh is not drift
-#                                                             (commands carry no
+#                      scratch-workflow/SKILL.md,             model refresh is not drift
+#                      command/*.md                           (commands carry no
 #                                                             injected keys either)
 #   _raw_hash          CONVENTIONS.cpp.md, CONVENTIONS.       whole file, no user-append
 #                      cpp23.md, CONVENTIONS.python.md,       zone, no injected keys
@@ -2001,28 +1986,6 @@ update_rules_conventions() {
   done
 }
 
-# update_pr_review : the --update step for the pr-review component — same
-# lock-driven sync as the other skill files, for everything under
-# workflow/skill/pr-review/ (installed as .opencode/skill/pr-review/). The
-# skill does not exist in every kit version: absent
-# from the kit, the component is a clean skip with a warning (the installer
-# is ready for when the skill lands).
-update_pr_review() {
-  if [[ ! -d "$KIT_DIR/workflow/skill/pr-review" ]]; then
-    warnings+=("component 'pr-review': this kit version does not ship workflow/skill/pr-review/ yet — nothing installed or synced, and 'pr-review' is NOT recorded in the lock's components array (run --update --only=pr-review again once the kit ships the skill)")
-    return 0
-  fi
-  local f rel
-  while IFS= read -r -d '' f; do
-    rel="skill/pr-review/${f#"$KIT_DIR/workflow/skill/pr-review/"}"
-    if [[ $MIGRATE -eq 1 ]]; then
-      p3_sync_managed "$f" "$TARGET/.opencode/$rel" "$rel" 0 ""
-    else
-      update_sync_managed "$f" "$TARGET/.opencode/$rel" "$rel" 0 ""
-    fi
-  done < <(find "$KIT_DIR/workflow/skill/pr-review" -type f -print0 2>/dev/null)
-}
-
 # _under_dir PATH DIR : a plain textual prefix test — PATH must start with
 # DIR and continue with "/" (so a sibling like DIR-evil is refused), and no
 # ".." may appear in PATH. It works on the strings as built, not on
@@ -2090,7 +2053,8 @@ _prune_key() {
 #     (reported under "Removed");
 #   - an orphan key with no deployed file is pruned (reported under "Pruned");
 #     its lock entry is kept in the backup dir as lock-entries.jsonl.
-# pr-review keys are left alone when this kit version does not ship the skill.
+# A legacy skill key with no kit source is backed up and pruned by the generic
+# branch below on the next --update.
 update_orphans() {
   local key kind src dst base
   local -a keys=()
@@ -2111,11 +2075,7 @@ update_orphans() {
         [[ $U_WF -eq 1 || ($GLOBAL_MODE -eq 1 && $U_ROSTER -eq 1) ]] || continue
         src="$AGENT_SRC_DIR/${key#agent/}"; base="$AGENT_DST_DIR"; dst="$base/${key#agent/}" ;;
       skill)
-        if [[ "$key" == skill/pr-review/* ]]; then
-          [[ $U_PR -eq 1 && -d "$KIT_DIR/workflow/skill/pr-review" ]] || continue
-        else
-          [[ $U_WF -eq 1 && $GLOBAL_MODE -eq 0 ]] || continue
-        fi
+        [[ $U_WF -eq 1 && $GLOBAL_MODE -eq 0 ]] || continue
         src="$KIT_DIR/workflow/skill/${key#skill/}"; base="$TARGET/.opencode"; dst="$base/$key" ;;
       command)
         src="$COMMAND_SRC_DIR/${key#command/}"; base="$COMMAND_DST_DIR"; dst="$base/${key#command/}" ;;
@@ -2582,18 +2542,17 @@ if [[ $UPDATE -eq 1 ]]; then
       if [[ $GLOBAL_MODE -eq 1 ]]; then UPDATE_COMPONENTS=("roster"); else UPDATE_COMPONENTS=("workflow"); fi
     fi
   fi
-  U_WF=0; U_ROSTER=0; U_PR=0
+  U_WF=0; U_ROSTER=0
   for _c in "${UPDATE_COMPONENTS[@]}"; do
     case "$_c" in
       workflow) U_WF=1 ;;
       roster) U_ROSTER=1 ;;
-      pr-review) U_PR=1 ;;
     esac
   done
-  # The "never initialized" precondition only bites when the workflow
-  # component is being synced — a --only=pr-review add-on update on a target
-  # initialized with --only=workflow has no agent/ directory to require
-  # (.opencode/ exists, the agent/ subdirectory may not).
+  # The "never initialized" precondition only bites when the workflow or
+  # roster component is being synced: an update restricted to another
+  # component needs no agent/ directory (.opencode/ exists, the agent/
+  # subdirectory may not).
   if [[ $U_WF -eq 1 || $U_ROSTER -eq 1 ]] && [[ ! -d "$AGENT_DST_DIR" ]]; then
     if [[ $GLOBAL_MODE -eq 1 ]]; then
       echo "init: --update --global: '$TARGET' has no agent/ directory — run './init.sh --global' first." >&2
@@ -2640,7 +2599,7 @@ if [[ $UPDATE -eq 1 ]]; then
   # "components" array (adding a component later must not drop the ones
   # already recorded).
   if [[ $ONLY_GIVEN -eq 1 ]]; then
-    lock_union_components "${EFFECTIVE_COMPONENTS[@]}"
+    lock_union_components "${ONLY_COMPONENTS[@]}"
   fi
 
   # Core /apprentice command: synced in BOTH modes, never gated on the usage
@@ -2678,9 +2637,6 @@ if [[ $UPDATE -eq 1 ]]; then
       # Kit-authored rule/convention files — same "ours vs theirs" sync as the
       # agents, for files that already exist in the target (never created).
       update_rules_conventions
-    fi
-    if [[ $U_PR -eq 1 ]]; then
-      update_pr_review
     fi
   fi
   # Usage component (global --update): follow the lock's recorded choice.
@@ -2779,7 +2735,7 @@ fi
 # Agents: synced — project pipeline agents into .opencode/agent/ (project
 # mode, workflow component), or the session roster into the config directory
 # (global mode, roster component). Gated on the run's component selection:
-# --only=pr-review skips the agent loop entirely.
+# an --only selection that excludes both components skips the agent loop.
 if [[ $HAS_WF -eq 1 || $HAS_ROSTER -eq 1 ]]; then
   shopt -s nullglob
   for src in "$AGENT_SRC_DIR"/*.md; do
@@ -2863,21 +2819,7 @@ if [[ $GLOBAL_MODE -eq 0 ]]; then
       warnings+=("RULES.md not installed (no TTY to ask, --with-rules not passed) — pass --with-rules or copy workflow/templates/RULES.md manually to opt in")
     fi
   fi # HAS_WF — the skill, hook, templates and dev-workflow.json all belong
-     # to the workflow component: --only=pr-review skips this whole block.
-
-  # pr-review component (install): copy the skill's files when this kit
-  # version ships it; a kit without workflow/skill/pr-review/ is a clean skip with a
-  # warning (the installer is ready for when the skill lands).
-  if [[ $HAS_PR -eq 1 ]]; then
-    if [[ ! -d "$KIT_DIR/workflow/skill/pr-review" ]]; then
-      warnings+=("component 'pr-review': this kit version does not ship workflow/skill/pr-review/ yet — nothing installed, and 'pr-review' is NOT recorded in the lock's components array (run the install again once the kit ships the skill)")
-    else
-      while IFS= read -r -d '' f; do
-        rel="skill/pr-review/${f#"$KIT_DIR/workflow/skill/pr-review/"}"
-        copy_sync "$f" "$TARGET/.opencode/$rel" "$rel"
-      done < <(find "$KIT_DIR/workflow/skill/pr-review" -type f -print0 2>/dev/null)
-    fi
-  fi
+     # to the workflow component; without it this whole block is skipped.
 fi
 
 # Model injection (step A) + availability check (step B) — see file header.
@@ -2989,11 +2931,9 @@ if command -v jq >/dev/null 2>&1 && command -v shasum >/dev/null 2>&1; then
     # Record the run's component selection, UNIONED into any existing array
     # (additive lock field — the schema version is unchanged). A selective
     # re-install must never shrink the recorded selection: a later plain
-    # --update reads this array and only syncs these components. A component
-    # the kit cannot ship (pr-review without workflow/skill/pr-review/) is not
-    # recorded — see EFFECTIVE_COMPONENTS. --update --only=X uses the same
-    # union to add X without dropping the others.
-    lock_union_components "${EFFECTIVE_COMPONENTS[@]}"
+    # --update reads this array and only syncs these components.
+    # --update --only=X uses the same union to add X without dropping others.
+    lock_union_components "${ONLY_COMPONENTS[@]}"
     if [[ $HAS_WF -eq 1 || $HAS_ROSTER -eq 1 ]]; then
       shopt -s nullglob
       for src in "$AGENT_SRC_DIR"/*.md; do
@@ -3013,15 +2953,6 @@ if command -v jq >/dev/null 2>&1 && command -v shasum >/dev/null 2>&1; then
         # ever get a baseline from a later --update bootstrap.
         lock_record_rules_if_synced "CONVENTIONS.md"
         lock_record_rules_if_synced "RULES.md"
-      fi
-      # pr-review component: baseline each file whose target matches the kit
-      # (freshly copied or still identical) — same contract as the other
-      # skill files.
-      if [[ $HAS_PR -eq 1 && -d "$KIT_DIR/workflow/skill/pr-review" ]]; then
-        while IFS= read -r -d '' f; do
-          prel="skill/pr-review/${f#"$KIT_DIR/workflow/skill/pr-review/"}"
-          lock_record_if_synced "$f" "$TARGET/.opencode/$prel" "$prel" 0
-        done < <(find "$KIT_DIR/workflow/skill/pr-review" -type f -print0 2>/dev/null)
       fi
     fi
   fi
@@ -3054,7 +2985,7 @@ if [[ $GLOBAL_MODE -eq 1 ]]; then
 else
   echo "=== dev-workflow-kit: installed into $TARGET ==="
 fi
-echo "Components: ${EFFECTIVE_COMPONENTS[*]}"
+echo "Components: ${ONLY_COMPONENTS[*]}"
 if [[ -n "$KIT_VERSION" ]]; then
   echo "dev-workflow-kit $KIT_VERSION installed"
 else

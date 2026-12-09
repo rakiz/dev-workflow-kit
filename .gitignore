@@ -11,6 +11,3 @@ scratch/
 
 # Machine-specific opencode project config (MCP toggles with a personal path); local only
 opencode.jsonc
-
-# Owner journal: disposition is P3 (split, remainder to scratch/); never publish
-/AUTONOMOUS-RUN.md
