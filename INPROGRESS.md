@@ -9,7 +9,7 @@ One active item at a time. This is this repository's own state file, not a shipp
 
 ## Active
 
-- [ ] none (next per `TODO.md`).
+- [ ] apprentice-master relay: SKILL.md rule + /apprentice command — staged, in review
 
 ## Next
 

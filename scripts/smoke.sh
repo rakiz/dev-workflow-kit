@@ -70,6 +70,7 @@ else
   bad "global: $agents agents installed, kit ships $(ls "$KIT_DIR/roster/global-agent" | grep -c '\.md$')"
 fi
 [[ -f "$G/.dev-workflow-kit-lock.json" ]] && ok "global: lock file present" || bad "global: lock file missing"
+[[ -f "$G/command/apprentice.md" ]] && ok "global: core apprentice command installed" || bad "global: apprentice command missing"
 assert_clean_tree "$G" "global"
 unset OPENCODE_CONFIG_DIR
 
@@ -81,6 +82,7 @@ check "project --update (1)" "$INIT" --update "$P" </dev/null
 check "project --update (2)" "$INIT" --update "$P" </dev/null
 check "project --doctor clean" "$INIT" --doctor "$P" </dev/null
 [[ -f "$P/.opencode/.dev-workflow-kit-lock.json" ]] && ok "project: lock file present" || bad "project: lock file missing"
+[[ -f "$P/.opencode/command/apprentice.md" ]] && ok "project: core apprentice command installed" || bad "project: apprentice command missing"
 assert_clean_tree "$P" "project"
 
 echo "== 3. _lock_key_kind table"
@@ -98,6 +100,7 @@ else
     "agent/deep.md|agent"
     "skill/dev-workflow/SKILL.md|skill"
     "skill/pr-review/x/y.md|skill"
+    "command/apprentice.md|command"
     "CONVENTIONS.md|rules"
     "RULES.go.md|rules"
     "hook/pre-commit|hook"

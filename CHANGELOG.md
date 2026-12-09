@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- The apprentice-master relay rule in `SKILL.md` §1: a context-heavy judgment task runs through an evidence pack — the cheap rung carries the fat reading into facts, `file:line` citations, raw inventories, the search map and negative results (never verdicts), the matching strong rung judges on the pack, and the master never reads the fat sources directly; three shapes via `/apprentice` (rough, loop, check), with the pack as the resumable checkpoint.
+- The `/apprentice` command (`command/apprentice.md`): a core, lock-tracked prompt command installed in both global and project modes, synced by `init.sh --update`, covered by `--doctor`, and independent of the opt-in usage component — no `/dwk` coupling.
+- Four workflow clauses: the implementation-brief acceptance line (checks that prove the outcome, ledger check as floor, answered one by one); the trivial-change exemption (minimal step and design-step artifact, implementation still delegated); portability (state resumable from files alone — `INPROGRESS.md`, checkpoint, ledger); and memory scopes (durable decisions in `DESIGNS.md`, per-task state in `INPROGRESS.md` and the ledger, live artifacts never copied wholesale into long-term notes).
+- `docs/plans/2026-12-09-p3-rebase-audit-alt.md`: the P3 re-base audit — renamed-map draft, decision table and 11-project install inventory, with machine-specific paths scrubbed.
+
 ## [0.10.0] - 2026-12-08
 
 Entry date is the release date; the closing work below ran through 2026-12-09.

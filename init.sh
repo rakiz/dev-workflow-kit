@@ -230,9 +230,10 @@ EOF
 }
 
 # _lock_key_kind KEY : classify a lock key before ANY path is built from it.
-# Prints agent | skill | rules | hook | none. Only a strict shape is a path:
+# Prints agent | skill | command | rules | hook | none. Only a strict shape is a path:
 #   agent/<name>.md          name = [A-Za-z0-9._-]+, no slash
 #   skill/<dir>/.../<file>   segments = [A-Za-z0-9._-]+, at least two
+#   command/<name>.md        core command (mode-dependent base, see COMMAND_DST_DIR)
 #   CONVENTIONS*.md / RULES*.md  (kit-authored files at the target root)
 #   hook/pre-commit          the git hook baseline — NOT a path under .opencode/
 # "..", a leading "/", empty or extra separators, anything else -> none. A
@@ -244,6 +245,7 @@ _lock_key_kind() {
   [[ "$k" == *..* || "$k" == /* ]] && { echo none; return; }
   if [[ "$k" =~ ^agent/[A-Za-z0-9._-]+\.md$ ]]; then echo agent
   elif [[ "$k" =~ ^skill/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$ ]]; then echo skill
+  elif [[ "$k" =~ ^command/[A-Za-z0-9._-]+\.md$ ]]; then echo command
   elif [[ "$k" =~ ^(CONVENTIONS|RULES)[A-Za-z0-9._-]*\.md$ ]]; then echo rules
   elif [[ "$k" == hook/pre-commit ]]; then echo hook
   else echo none
@@ -263,10 +265,10 @@ roster_build_check() {
 #      install/update paths name, the pre-commit hook, models.json, VERSION,
 #      the roster generator;
 #   2. every lock key shape in LOCK_KEY_MANIFEST (hand-maintained) stays inside
-#      the lock namespace ^(agent|skill|CONVENTIONS|RULES). A new key shape
-#      must be added to the manifest; an unlisted shape is NOT detected here;
+#      the lock namespace ^(agent|skill|command|CONVENTIONS|RULES). A new key
+#      shape must be added to the manifest; an unlisted shape is NOT detected;
 #   3. every lock key DERIVED from the kit tree (one per kit-shipped agent,
-#      skill and rules file) classifies as a strict path via _lock_key_kind,
+#      skill, command and rules file) classifies as a strict path via _lock_key_kind,
 #      so a shipped file name the lock would refuse fails the check;
 #   4. the generated roster artifacts match models.json (build.sh --check);
 #   5. no retired name survives in the shipped text: RETIRED_NAME_PATTERNS is
@@ -285,6 +287,7 @@ self_check() {
   local -a required=(
     "$KIT_DIR/workflow/skill/dev-workflow"
     "$KIT_DIR/workflow/skill/dev-workflow/SKILL.md"
+    "$KIT_DIR/command/apprentice.md"
     "$KIT_DIR/workflow/agent"
     "$KIT_DIR/roster/global-agent"
     "$KIT_DIR/workflow/templates/dev-workflow.json"
@@ -318,7 +321,7 @@ self_check() {
   # 2. REL lock-key namespace check (see function header): every shape in
   # LOCK_KEY_MANIFEST must stay inside the lock's namespace.
   for tok in "${LOCK_KEY_MANIFEST[@]}"; do
-    [[ "$tok" =~ ^(agent|skill|CONVENTIONS|RULES) || "$tok" == hook/pre-commit ]] || bad_keys+=("$tok")
+    [[ "$tok" =~ ^(agent|skill|command|CONVENTIONS|RULES) || "$tok" == hook/pre-commit ]] || bad_keys+=("$tok")
   done
 
   # 3. source-derived lock keys: every key the kit tree would produce must be a
@@ -327,6 +330,7 @@ self_check() {
     [[ -e "$f" ]] && derived+=("agent/$(basename "$f")")
   done
   derived+=("skill/dev-workflow/SKILL.md")
+  derived+=("command/apprentice.md")
   if [[ -d "$KIT_DIR/workflow/skill/pr-review" ]]; then
     while IFS= read -r rel; do
       derived+=("skill/pr-review/${rel#./}")
@@ -390,14 +394,14 @@ self_check() {
     echo "init --self-check: FAILED" >&2
     for p in "${missing[@]}"; do echo "  missing kit source: $p" >&2; done
     for tok in "${bad_keys[@]}"; do
-      echo "  lock REL key outside ^(agent|skill|CONVENTIONS|RULES) or hook/pre-commit: $tok" >&2
+      echo "  lock REL key outside ^(agent|skill|command|CONVENTIONS|RULES) or hook/pre-commit: $tok" >&2
     done
     for tok in "${kit_bad[@]}"; do
       echo "  $tok" >&2
     done
     return 1
   fi
-  echo "init --self-check: OK — every kit source path present; every lock key shape within ^(agent|skill|CONVENTIONS|RULES) or hook/pre-commit; every kit-derived lock key a strict path; roster artifacts in sync with models.json; no retired name in shipped text; kit-root docs within the allowed set"
+  echo "init --self-check: OK — every kit source path present; every lock key shape within ^(agent|skill|command|CONVENTIONS|RULES) or hook/pre-commit; every kit-derived lock key a strict path; roster artifacts in sync with models.json; no retired name in shipped text; kit-root docs within the allowed set"
   return 0
 }
 
@@ -414,7 +418,7 @@ RULES_KEYS=(CONVENTIONS.md RULES.md CONVENTIONS.cpp.md CONVENTIONS.cpp23.md CONV
 # checks each against the lock namespace. It is maintained by hand: a new
 # lock key shape must be added here. The install paths that write agent/ and
 # skill/ keys build them from the same shapes (agent/<name>.md, skill/...).
-LOCK_KEY_MANIFEST=("agent/<name>.md" "skill/dev-workflow/SKILL.md" "skill/pr-review/<file>" "hook/pre-commit" "${RULES_KEYS[@]}")
+LOCK_KEY_MANIFEST=("agent/<name>.md" "skill/dev-workflow/SKILL.md" "skill/pr-review/<file>" "command/<name>.md" "hook/pre-commit" "${RULES_KEYS[@]}")
 
 # INJECTED_KEYS : the frontmatter keys and comment lines init.sh injects from
 # models.json. The STRIP side is derived from this list: _INJECTED_LINE_RE
@@ -652,12 +656,17 @@ _version_gt() {
 if [[ $GLOBAL_MODE -eq 1 ]]; then
   AGENT_SRC_DIR="$KIT_DIR/roster/global-agent"
   AGENT_DST_DIR="$TARGET/agent"
+  COMMAND_DST_DIR="$TARGET/command"
   LOCK_FILE="$TARGET/.dev-workflow-kit-lock.json"
 else
   AGENT_SRC_DIR="$KIT_DIR/workflow/agent"
   AGENT_DST_DIR="$TARGET/.opencode/agent"
+  COMMAND_DST_DIR="$TARGET/.opencode/command"
   LOCK_FILE="$TARGET/.opencode/.dev-workflow-kit-lock.json"
 fi
+# Core commands (currently /apprentice): the same mode split as agents, but
+# never part of the opt-in usage component. Tracked by command/<name>.md keys.
+COMMAND_SRC_DIR="$KIT_DIR/command"
 # Overrides file: next to the lock (global: the config directory). OVERRIDES_OK
 # drops to 0 when the file exists but is not a JSON object — then nothing is
 # read, migrated, written or reconciled until it is fixed.
@@ -877,6 +886,8 @@ set_agent_model() {
 # The recorder plugin, the /dwk command and the stats script (plan §3.8). Not
 # lock keys: their own files under the config directory, a `usage_enabled`
 # flag in the lock, and the path shapes are fixed here, not derived from input.
+# Only /dwk has placeholders (see _dwk_render). /apprentice is a CORE command
+# tracked by the lock and installed independently of this component (below).
 # USAGE_FILES: "source-relative|destination-relative under the config dir".
 USAGE_FILES=(
   "plugin/dwk-usage.js|plugin/dwk-usage.js"
@@ -949,7 +960,9 @@ usage_remove() {
 #   unit               files                                  why
 #   _body_hash         agent/*.md (both modes), skill/        injected keys stripped
 #                      dev-workflow/SKILL.md, skill/          (INJECTED_KEYS) so a
-#                      pr-review/*                            model refresh is not drift
+#                      pr-review/*, command/*.md              model refresh is not drift
+#                                                             (commands carry no
+#                                                             injected keys either)
 #   _raw_hash          CONVENTIONS.cpp.md, CONVENTIONS.       whole file, no user-append
 #                      cpp23.md, CONVENTIONS.python.md,       zone, no injected keys
 #                      CONVENTIONS.go.md; CONVENTIONS.md /
@@ -2007,6 +2020,8 @@ update_orphans() {
           [[ $U_WF -eq 1 && $GLOBAL_MODE -eq 0 ]] || continue
         fi
         src="$KIT_DIR/workflow/skill/${key#skill/}"; base="$TARGET/.opencode"; dst="$base/$key" ;;
+      command)
+        src="$COMMAND_SRC_DIR/${key#command/}"; base="$COMMAND_DST_DIR"; dst="$base/${key#command/}" ;;
     esac
     [[ -e "$src" ]] && continue
     if ! _under_dir "$dst" "$base"; then
@@ -2035,10 +2050,10 @@ update_orphans() {
 
 # run_doctor : --doctor, the read-only drift report. Writes nothing — no lock
 # init, no config-directory creation, no file touched. For every tracked file
-# (the lock's agent/, skill/ and rules/convention keys, plus each kit agent of
-# this mode) it checks: the file is present; a lock baseline exists; the body
-# equals the kit body (injected keys stripped); the model:/variant:/family
-# lines equal the effective value (overrides > models.json); no pending
+# (the lock's agent/, skill/, command/ and rules/convention keys, plus each kit
+# agent and core command of this mode) it checks: the file is present; a lock
+# baseline exists; the body equals the kit body (injected keys stripped); the
+# model:/variant:/family lines equal the effective value (overrides > models.json); no pending
 # .dev-workflow-kit-new or -prev sibling; no orphan key. Project mode also
 # reports a parked pre-commit.dev-workflow-kit. A hand-set line the overrides
 # file already covers is INFO only. Exit 0 when clean, 1 on any drift — so a
@@ -2077,6 +2092,11 @@ run_doctor() {
     rel="agent/$(basename "$src")"
     [[ " ${keys[*]} " == *" $rel "* ]] || keys+=("$rel")
   done
+  # Core command(s) of this mode, even when the lock has no key for them.
+  # /dwk is excluded: it is a usage-component file rendered with kit paths,
+  # not a core kit body (USAGE_FILES owns it, and only in global mode).
+  rel="command/apprentice.md"
+  [[ " ${keys[*]} " == *" $rel "* ]] || keys+=("$rel")
 
   local checked=0
   for rel in "${keys[@]}"; do
@@ -2108,6 +2128,8 @@ run_doctor() {
     fi
     if [[ "$kind" == agent ]]; then
       src="$AGENT_SRC_DIR/${rel#agent/}"; base="$AGENT_DST_DIR"; dst="$base/${rel#agent/}"
+    elif [[ "$kind" == command ]]; then
+      src="$COMMAND_SRC_DIR/${rel#command/}"; base="$COMMAND_DST_DIR"; dst="$base/${rel#command/}"
     else
       src="$KIT_DIR/workflow/skill/${rel#skill/}"; base="$TARGET/.opencode"; dst="$base/$rel"
     fi
@@ -2299,6 +2321,10 @@ if [[ $UPDATE -eq 1 ]]; then
     lock_union_components "${EFFECTIVE_COMPONENTS[@]}"
   fi
 
+  # Core /apprentice command: synced in BOTH modes, never gated on the usage
+  # component or --only selection (same body-hash/3-way contract as the skill).
+  update_sync_managed "$COMMAND_SRC_DIR/apprentice.md" "$COMMAND_DST_DIR/apprentice.md" "command/apprentice.md" 0 ""
+
   if [[ $U_WF -eq 1 || ($GLOBAL_MODE -eq 1 && $U_ROSTER -eq 1) ]]; then
     shopt -s nullglob
     for src in "$AGENT_SRC_DIR"/*.md; do
@@ -2425,6 +2451,11 @@ if [[ $HAS_WF -eq 1 || $HAS_ROSTER -eq 1 ]]; then
   done
   shopt -u nullglob
 fi
+# Core /apprentice command: installed in BOTH modes, independent of the usage
+# component and --only selection; same copy_sync contract as the skill (a
+# local customization is never silently overwritten).
+# NOTE: command delivery is per-file (apprentice only); a second core command means extending the install/update/lock/doctor sites + self_check entries (or looping over command/*.md sources).
+copy_sync "$COMMAND_SRC_DIR/apprentice.md" "$COMMAND_DST_DIR/apprentice.md" "command/apprentice.md"
 if [[ $GLOBAL_MODE -eq 0 ]]; then
   if [[ $HAS_WF -eq 1 ]]; then
     copy_sync "$KIT_DIR/workflow/skill/dev-workflow/SKILL.md" "$TARGET/.opencode/skill/dev-workflow/SKILL.md" "skill/dev-workflow/SKILL.md"
@@ -2628,6 +2659,7 @@ if command -v jq >/dev/null 2>&1 && command -v shasum >/dev/null 2>&1; then
       done
       shopt -u nullglob
     fi
+    lock_record_if_synced "$COMMAND_SRC_DIR/apprentice.md" "$COMMAND_DST_DIR/apprentice.md" "command/apprentice.md" 0
     if [[ $GLOBAL_MODE -eq 0 ]]; then
       if [[ $HAS_WF -eq 1 ]]; then
         lock_record_hook_if_synced
