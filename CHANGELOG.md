@@ -3,13 +3,32 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-09
+
+**Breaking release.** The session roster moves to four tiers — `cheap` / `strong` / `alt` / `deep` — plus the `arbiter` special seat, and the kit is global-first: the agents install into the user-level opencode config with `--global`, not into each project. **The old agent names 404 — re-injection is required per project with `init.sh --update --migrate`** (and `--update --global --migrate` for the session roster). The full old→new table is the `renamed` map in [roster/models.json](roster/models.json), kept there as the single source rather than duplicated here; `retired` in the same file names the names that are gone outright.
 
 ### Added
 - The apprentice-master relay rule in `SKILL.md` §1: a context-heavy judgment task runs through an evidence pack — the cheap rung carries the fat reading into facts, `file:line` citations, raw inventories, the search map and negative results (never verdicts), the matching strong rung judges on the pack, and the master never reads the fat sources directly; three shapes via `/apprentice` (rough, loop, check), with the pack as the resumable checkpoint.
 - The `/apprentice` command (`command/apprentice.md`): a core, lock-tracked prompt command installed in both global and project modes, synced by `init.sh --update`, covered by `--doctor`, and independent of the opt-in usage component — no `/dwk` coupling.
 - Four workflow clauses: the implementation-brief acceptance line (checks that prove the outcome, ledger check as floor, answered one by one); the trivial-change exemption (minimal step and design-step artifact, implementation still delegated); portability (state resumable from files alone — `INPROGRESS.md`, checkpoint, ledger); and memory scopes (durable decisions in `DESIGNS.md`, per-task state in `INPROGRESS.md` and the ledger, live artifacts never copied wholesale into long-term notes).
 - `docs/plans/2026-12-09-p3-rebase-audit-alt.md`: the P3 re-base audit — renamed-map draft, decision table and 11-project install inventory, with machine-specific paths scrubbed.
+- The scratch-workflow skill source (`workflow/skill/scratch-workflow/SKILL.md`): the autonomous-run brief/loop/retro contract, the substitution clause and rules R1–R3 (C3 promoted to an explicit R3), split out of the former root `AUTONOMOUS-RUN.md`. Its path and lock-key shape are asserted by `--self-check` and the lock-key table in smoke; the install wiring lands at the global-deploy step (audit D14).
+- The standing pre-authorizations template (`roster/templates/PREAUTH.md`) for `${CONFIG}/PREAUTH.md`: what a run may do without asking, with push explicitly never pre-authorized (V2 D2). Install wiring likewise lands at the global-deploy step.
+- Opt-in `--migrate` (an `--update` modifier, previewed read-only by `--check`): the five-state migration machine — untouched → regenerate, customized → shadow (wins, flagged by `--doctor`, excluded from auto-sync), convergent → adopt, missing → orphan (back up, prune, never silently recreate), new → install — with ambiguous states reported and skipped, fail-closed. Fixture-tested with 66 assertions across 13 sections before any real config was touched.
+- `arbiter` (gemini-4-argon, provisional until the next catchup campaign; rules on a contested major only when its family differs from both producer and reviewer), `cheap-explore` (read-only localization at the cheapest acceptable model) and `deep-consult` (human-authorized bounded advisor, off the escalation ladder) join the roster; the first is a new special seat and the last two are renamed seats, not new roles.
+- `init.sh --self-check` now arms the retired-name scan: its forbidden patterns are derived from the `retired` list and the old side of every `renamed` entry in `roster/models.json` (13 tokens — five short generic names matched only in agent context, eight hyphen-safe whole-token names), fail-closed on unreadable maps. Historical surfaces (CHANGELOG, `docs/`, the maps themselves) and `init.sh` are exempt by file list; README and the other shipped surfaces are in scope. Tamper-tested (13 planted tokens → exit 1), with false-positive probes exit 0.
+
+### Changed
+- The 19-rung roster is now four tiers (`cheap` / `strong` / `alt` / `deep`) plus the `arbiter` special seat. Nine seats were renamed through the `renamed` map (see [roster/models.json](roster/models.json) for the exact old→new table), nine kept their names and `arbiter` is new; `deep-design-review` remains a vacant key with no agent file — the design-review ladder stops there. `roster/build.sh` generates the four-tier MODELS.md grid from new `tier` / `function` / `next` fields; the generated region and `injected-preview.md` are drift-checked and `--global` refuses to deploy on drift.
+- Install is global-first: `./init.sh --global` installs the session roster into `${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}/agent/` and is available in every session; project mode installs only the workflow skill, the hook and the templates. The per-project agent copy model is retired — the five legacy project agents and `workflow/agent/` are gone, and the old agent names 404.
+- `AUTONOMOUS-RUN.md` is no longer a tracked root doc: its contract moved to the scratch-workflow skill, its standing pre-authorizations to the PREAUTH template, and the owner journal and anti-patterns to the gitignored `scratch/AUTONOMOUS-RUN-journal.md`. The root-doc allowlist shrinks to the five tracked root docs (README, CHANGELOG, RULES, TODO, INPROGRESS).
+- README rewritten for the new shape: 19 rungs with their new names, the global roster and its install/migration path, and an updated doc map that names the skill, the PREAUTH template and the owner journal.
+- The public bench carries the companion gate update: its decoupling gate bans the new consumer names as well as the old ones, and its chart sanitizer drops a frozen CSV note that still carried a new name, so a regeneration cannot reintroduce it.
+- VERSION 0.10.0 → 1.0.0.
+
+### Removed
+- The dead `pr-review` component: the `--only=pr-review` flag and its roughly twenty installer, help, manifest, self-check and update sites. The skill directory itself was already absent (audit D19).
+- Four project-mode agent files (`workflow/agent/impl.md`, `review.md`, `design-review.md`, `deep.md`); the fifth project key, `explore`, was renamed into the global `cheap-explore`. All five project keys leave the top-level map (plan C2).
 
 ## [0.10.0] - 2026-12-08
 
