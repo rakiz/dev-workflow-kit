@@ -1081,7 +1081,7 @@ _family_unknown_warn() {
 # family line is removed and a warning says the family is unknown.
 _family_for_model() {
   jq -r --arg m "$1" '
-    ([to_entries[] | select(.key != "global" and .key != "prices") | .value] + [.global[]?])
+    ([to_entries[] | select(.key != "global" and .key != "prices" and .key != "renamed" and .key != "retired") | .value] + [.global[]?])
     | map(select(.model == $m))[0].family_hint // ""' \
     "$MODELS_JSON" 2>/dev/null || true
 }

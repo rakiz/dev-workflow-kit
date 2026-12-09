@@ -6,11 +6,11 @@
 #                               committed files; exit 1 + a diff summary on drift
 #
 # Generated (committed, reviewable diffs):
-#   roster/MODELS.md          the text between the markers
-#                             <!-- BEGIN GENERATED: roster --> and
-#                             <!-- END GENERATED: roster -->. Everything outside
-#                             the markers is hand-written rationale and is never
-#                             touched.
+#   roster/MODELS.md          two generated regions: the compact per-seat table
+#                             (<!-- BEGIN GENERATED: roster -->) and the 4-tier
+#                             grid (<!-- BEGIN GENERATED: tier-grid -->). The
+#                             narratives outside both markers are hand-written
+#                             and are never touched.
 #   LEADERBOARD.html          the seat table between the markers
 #                             <!-- BEGIN GENERATED: leaderboard-roster --> and
 #                             <!-- END GENERATED: leaderboard-roster -->. Model
@@ -41,6 +41,8 @@ MODELS_MD="$ROOT/roster/MODELS.md"
 PREVIEW_MD="$ROOT/roster/injected-preview.md"
 BEGIN_MARK='<!-- BEGIN GENERATED: roster -->'
 END_MARK='<!-- END GENERATED: roster -->'
+TIER_BEGIN='<!-- BEGIN GENERATED: tier-grid -->'
+TIER_END='<!-- END GENERATED: tier-grid -->'
 LEADERBOARD="$ROOT/LEADERBOARD.html"
 LB_BEGIN='<!-- BEGIN GENERATED: leaderboard-roster -->'
 LB_END='<!-- END GENERATED: leaderboard-roster -->'
@@ -76,6 +78,7 @@ check_markers() {
   [[ "$b" == 1 && "$e" == 1 ]] || die "$file must contain exactly one BEGIN and one END marker (found BEGIN=$b END=$e)"
 }
 check_markers "$MODELS_MD" "$BEGIN_MARK" "$END_MARK"
+check_markers "$MODELS_MD" "$TIER_BEGIN" "$TIER_END"
 check_markers "$LEADERBOARD" "$LB_BEGIN" "$LB_END"
 for t in "${REVIEW_TARGETS[@]}"; do check_markers "$ROOT/$t" "$REV_BEGIN" "$REV_END"; done
 
@@ -95,9 +98,11 @@ entry_field() {
   jq -r --arg a "$1" --arg f "$2" '.global[$a][$f] // ""' "$SRC_JSON"
 }
 
-# Project seats (top-level keys except "global" and "prices").
+# Project seats (top-level keys except the roster and the neutral maps).
 project_seats() {
-  jq -r 'to_entries[] | select(.key != "global" and .key != "prices") | .key' "$SRC_JSON"
+  jq -r 'to_entries[]
+    | select(.key != "global" and .key != "prices" and .key != "renamed" and .key != "retired")
+    | .key' "$SRC_JSON"
 }
 
 # MODELS.md generated block (between the markers, markers excluded).
@@ -130,6 +135,87 @@ render_models_block() {
       echo "| \`$name\` | \`$model\` | ${variant:-—} | ${fam:-—} |"
     fi
   done < <(agent_names)
+}
+
+# MODELS.md 4-tier grid: rows = function, columns = tier. Both come from the
+# per-seat fields in models.json; the score/cost suffix comes from the
+# leaderboard fragment (which stays bench-data-only — no duplicated tier).
+# A vacant seat has no file and no model; it renders as a STOP cell. Unknown
+# tier/function values fail closed rather than silently dropping a rung.
+TIER_COLUMNS=(cheap strong alt deep)
+# Includes seats added by the later rename switch; empty functions emit no row.
+FUNCTION_ORDER=(design design-review code mech review explore advisor arbiter)
+
+render_tier_grid() {
+  local name tier fn model variant desc nxt vacant score cost display cell
+  local idx i fi=-1 ti=-1
+  local -a cells=() seen=()
+  # Unit separator is a non-whitespace IFS character: an empty variant field
+  # must stay empty, or every following field shifts one column to the left.
+  while IFS=$'\x1f' read -r name tier fn model variant desc nxt vacant; do
+    [[ -n "$name" ]] || continue
+    fi=-1; ti=-1
+    for i in "${!FUNCTION_ORDER[@]}"; do
+      [[ "${FUNCTION_ORDER[$i]}" == "$fn" ]] && fi=$i
+    done
+    for i in "${!TIER_COLUMNS[@]}"; do
+      [[ "${TIER_COLUMNS[$i]}" == "$tier" ]] && ti=$i
+    done
+    [[ $fi -ge 0 && $ti -ge 0 ]] \
+      || die "models.json: unknown tier '$tier' or function '$fn' on '$name'"
+    idx=$((fi * ${#TIER_COLUMNS[@]} + ti))
+    score="$(lb_field global "$name" score)"
+    cost="$(lb_field global "$name" cost)"
+    if [[ "$vacant" == "true" ]]; then
+      cell="**vacant → STOP** — $desc (next: \`$nxt\`)"
+    else
+      display="$model"
+      display="${display#fireworks-ai/accounts/fireworks/models/}"
+      display="${display#github-copilot/}"
+      display="${display#ai-gateway-misc/}"
+      cell="\`$name\` **$display**"
+      [[ -n "$variant" ]] && cell="$cell \`$variant\`"
+      [[ -n "$score" ]] && cell="$cell — $score"
+      [[ -n "$cost" ]] && cell="$cell @ $cost"
+      cell="$cell — $desc"
+      if [[ "$nxt" == "stop" ]]; then
+        cell="$cell (next: stop)"
+      else
+        cell="$cell (next → \`$nxt\`)"
+      fi
+    fi
+    if [[ -n "${cells[$idx]:-}" ]]; then
+      cells[$idx]="${cells[$idx]}<br>$cell"
+    else
+      cells[$idx]="$cell"
+    fi
+    seen[$fi]=1
+  done < <(jq -r '.global | to_entries[]
+      | select(.value.tier != null and .value.function != null)
+      | [.key, .value.tier, .value.function, (.value.model // ""),
+         (.value.variant // ""), (.value.description // ""),
+         (.value.next // ""), (.value.vacant // false | tostring)]
+      | join("\u001f")' "$SRC_JSON")
+  echo "The grid below is generated from \`tier\`/\`function\`/\`description\`/\`next\` in \`roster/models.json\`; scores and costs come from \`roster/fragments/leaderboard-seats.json\`. Do not edit it by hand."
+  echo
+  echo '| Function \ tier | cheap | strong | alt | deep |'
+  echo '|---|---|---|---|---|'
+  local fn label row
+  for fi in "${!FUNCTION_ORDER[@]}"; do
+    [[ "${seen[$fi]:-0}" == 1 ]] || continue
+    row=""
+    for ti in "${!TIER_COLUMNS[@]}"; do
+      idx=$((fi * ${#TIER_COLUMNS[@]} + ti))
+      row="$row| ${cells[$idx]:-—} "
+    done
+    fn="${FUNCTION_ORDER[$fi]}"
+    case "$fn" in
+      code) label="code (impl)" ;;
+      review) label="code-review" ;;
+      *) label="$fn" ;;
+    esac
+    echo "| $label $row|"
+  done
 }
 
 # LEADERBOARD.html seat table: model id + effort derive from models.json; every
@@ -238,14 +324,18 @@ splice() {
 # listed by artifact_pairs (MODELS.md and LEADERBOARD.html are rebuilt from the
 # committed copies, replacing only the region between their markers).
 generate() {
-  local out="$1" block lb_block i=0 t
+  local out="$1" block lb_block grid i=0 t
   block="$(mktemp)"
   lb_block="$(mktemp)"
+  grid="$(mktemp)"
   render_models_block > "$block"
   render_leaderboard_table > "$lb_block"
-  splice "$MODELS_MD" "$BEGIN_MARK" "$END_MARK" "$block" "$out/MODELS.md"
+  render_tier_grid > "$grid"
+  cp "$grid" "$out/tier-grid.md"
+  splice "$MODELS_MD" "$BEGIN_MARK" "$END_MARK" "$block" "$out/MODELS-staged.md"
+  splice "$out/MODELS-staged.md" "$TIER_BEGIN" "$TIER_END" "$grid" "$out/MODELS.md"
   splice "$LEADERBOARD" "$LB_BEGIN" "$LB_END" "$lb_block" "$out/LEADERBOARD.html"
-  rm -f "$block" "$lb_block"
+  rm -f "$block" "$lb_block" "$grid"
   render_preview > "$out/injected-preview.md"
   for t in "${REVIEW_TARGETS[@]}"; do
     splice "$ROOT/$t" "$REV_BEGIN" "$REV_END" "$FRAGMENT" "$out/review-$i.md"
@@ -282,6 +372,16 @@ if [[ "${1:-}" == "--check" ]]; then
       drift=1
     fi
   done < <(artifact_pairs)
+  # The 4-tier grid lives inside MODELS.md, so the whole-file pair above already
+  # catches it; this targeted comparison names the region in the drift report.
+  awk -v b="$TIER_BEGIN" -v e="$TIER_END" \
+    '$0 == b { inside=1; next } $0 == e { inside=0 } inside' \
+    "$MODELS_MD" > "$tmp/tier-grid-committed.md"
+  if ! cmp -s "$tmp/tier-grid.md" "$tmp/tier-grid-committed.md"; then
+    echo "drift: roster/MODELS.md tier-grid differs from the models.json fields (run roster/build.sh)" >&2
+    diff -u "$tmp/tier-grid-committed.md" "$tmp/tier-grid.md" | head -40 >&2 || true
+    drift=1
+  fi
   if [[ $drift -ne 0 ]]; then
     echo "roster/build.sh --check: FAILED — run roster/build.sh and commit the result." >&2
     exit 1

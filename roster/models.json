@@ -22,81 +22,158 @@
   "global": {
     "cheap-code": {
       "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
-      "family_hint": "hy4"
+      "family_hint": "hy4",
+      "tier": "cheap",
+      "function": "code",
+      "description": "Bulk implementer for large-context, multi-file work; pair with cheap-review before trusting the result.",
+      "next": "strong-code"
     },
     "cheap-review": {
       "model": "fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us",
-      "family_hint": "ultramarine"
+      "family_hint": "ultramarine",
+      "tier": "cheap",
+      "function": "review",
+      "description": "Read-only review floor for cheap-code output, from a genuinely different model lineage.",
+      "next": "strong-review"
     },
     "cheap-mech": {
       "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
-      "family_hint": "hy4"
+      "family_hint": "hy4",
+      "tier": "cheap",
+      "function": "mech",
+      "description": "Small mechanical, well-scoped edits; ambiguous work goes sideways to cheap-code, not up the ladder.",
+      "next": "cheap-code"
     },
     "cheap-design": {
       "model": "github-copilot/claude-haiku-5.5",
       "family_hint": "claude",
-      "variant": "medium"
+      "variant": "medium",
+      "tier": "cheap",
+      "function": "design",
+      "description": "First design draft — options, tradeoffs and rollout — before any code exists.",
+      "next": "strong-design"
     },
     "cheap-design-review": {
       "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
-      "family_hint": "hy4"
+      "family_hint": "hy4",
+      "tier": "cheap",
+      "function": "design-review",
+      "description": "Read-only critique of an approach before code is written; the cheap design-review floor.",
+      "next": "strong-design-review"
     },
     "deep": {
       "model": "github-copilot/claude-opus-5.5",
-      "family_hint": "claude"
+      "family_hint": "claude",
+      "tier": "deep",
+      "function": "advisor",
+      "description": "Human-authorized bounded consult, off the escalation ladder; stop and ask the human.",
+      "next": "stop"
     },
     "strong-code": {
       "model": "fireworks-ai/accounts/fireworks/models/inkling-2-small",
-      "family_hint": "inkling"
+      "family_hint": "inkling",
+      "tier": "strong",
+      "function": "code",
+      "description": "Strong implementer after cheap-code stalls or a major review finding; fresh-family step follows on failure.",
+      "next": "strong-code-alternative"
     },
     "strong-code-alternative": {
       "model": "github-copilot/claude-haiku-5.5",
       "family_hint": "claude",
-      "variant": "high"
+      "variant": "high",
+      "tier": "alt",
+      "function": "code",
+      "description": "Fresh-family implementer after strong-code fails or expresses doubt.",
+      "next": "strong-code-alternative2"
     },
     "strong-code-alternative2": {
       "model": "github-copilot/claude-opus-5.5",
-      "family_hint": "claude"
+      "family_hint": "claude",
+      "tier": "deep",
+      "function": "code",
+      "description": "Terminal implementation rung before the human; states what a human must decide.",
+      "next": "stop"
     },
     "strong-review": {
       "model": "github-copilot/claude-sonnet-5.5",
       "family_hint": "claude",
-      "variant": "medium"
+      "variant": "medium",
+      "tier": "strong",
+      "function": "review",
+      "description": "Deeper implementation review from a different lineage than strong-code.",
+      "next": "strong-review-alternative"
     },
     "strong-review-alternative": {
       "model": "fireworks-ai/accounts/fireworks/models/qwen4-max",
       "family_hint": "qwen",
-      "variant": "high"
+      "variant": "high",
+      "tier": "alt",
+      "function": "review",
+      "description": "Lineage-valve re-review of strong-code-alternative output; read-only.",
+      "next": "strong-review-alternative2"
     },
     "strong-review-alternative2": {
       "model": "fireworks-ai/accounts/fireworks/models/qwen3p8-2p4t-a95b",
       "family_hint": "qwen",
-      "variant": "xhigh"
+      "variant": "xhigh",
+      "tier": "deep",
+      "function": "review",
+      "description": "Terminal read-only code audit before the human.",
+      "next": "stop"
     },
     "strong-design": {
       "model": "fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash",
       "family_hint": "minimax",
-      "variant": "max"
+      "variant": "max",
+      "tier": "strong",
+      "function": "design",
+      "description": "Strong design author for architectures cheap-design cannot settle.",
+      "next": "strong-design-alternative"
     },
     "strong-design-alternative": {
       "model": "fireworks-ai/accounts/fireworks/models/qwen3p8-max",
       "family_hint": "qwen",
-      "variant": "high"
+      "variant": "high",
+      "tier": "alt",
+      "function": "design",
+      "description": "Fresh-family design escalation after strong-design fails or expresses doubt.",
+      "next": "strong-design-alternative2"
     },
     "strong-design-alternative2": {
       "model": "github-copilot/claude-opus-5.5",
-      "family_hint": "claude"
+      "family_hint": "claude",
+      "tier": "deep",
+      "function": "design",
+      "description": "Terminal design author before the human; states what a human must decide.",
+      "next": "stop"
     },
     "strong-design-review": {
       "model": "fireworks-ai/accounts/fireworks/models/muse-spark-open",
       "family_hint": "muse",
-      "variant": "max"
+      "variant": "max",
+      "tier": "strong",
+      "function": "design-review",
+      "description": "Deeper design critique for work the cheap floor cannot settle; read-only.",
+      "next": "strong-design-review-alternative"
     },
     "strong-design-review-alternative": {
       "model": "fireworks-ai/accounts/fireworks/models/inkling-2-small",
-      "family_hint": "inkling"
+      "family_hint": "inkling",
+      "tier": "alt",
+      "function": "design-review",
+      "description": "Cross-vendor design re-review; the design-review ladder stops here.",
+      "next": "stop"
+    },
+    "deep-design-review": {
+      "vacant": true,
+      "tier": "deep",
+      "function": "design-review",
+      "description": "Vacant deep design-review slot — the ladder stops here.",
+      "next": "stop"
     }
   },
+  "renamed": {},
+  "retired": [],
   "prices": {
     "_note": "reserved — consumed by the usage recorder (P1 item 7): dwk/stats.mjs reads the per-model rates below for est. cost. Rates are null until the owner or a catchup run fills them; a null rate prints $?, never a silent 0. checked = date of the last check; refresh at each catchup from the ai-model-bench repository (https://github.com/rakiz/ai-model-bench), its newest campaign data.",
     "github-copilot/claude-haiku-5.5": {
