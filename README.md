@@ -102,6 +102,7 @@ Where each kind of documentation lives, who it is for, and whether it is tracked
 | File formats | workflow/templates/*.md headers | yes |
 | Project-agent prompts | workflow/agent/*.md until P3 | yes |
 | Release history | CHANGELOG.md | yes |
+| Kit's own development frame | RULES.md, TODO.md, INPROGRESS.md (this repo's own — NOT the shipped templates under workflow/templates/) | yes |
 | Active plan | docs/plans/<name>.md | yes |
 | Finished plans/proposals | docs/history/ (frozen) | yes |
 | Roster & bench decisions | LEADERBOARD.html (roster snapshot + links to the public bench) | yes |

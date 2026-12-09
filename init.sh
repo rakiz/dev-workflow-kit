@@ -273,8 +273,9 @@ roster_build_check() {
 #      grep'd (-E) over workflow/skill/, workflow/templates/, workflow/agent/*.md,
 #      roster/global-agent/*.md and workflow/hooks/pre-commit.sh. A hit fails
 #      unless RETIRED_NAME_WHITELIST exempts it (`path:regex`, empty today);
-#   6. the kit root holds only the allowed *.md (README, CHANGELOG and
-#      AUTONOMOUS-RUN.md until P3 moves it).
+#   6. the kit root holds only the allowed *.md (README, CHANGELOG,
+#      AUTONOMOUS-RUN.md until P3 moves it, and this repo's own RULES.md,
+#      TODO.md and INPROGRESS.md — not the shipped templates).
 # Lists every failure and exits 1; prints OK and exits 0 otherwise.
 self_check() {
   local p tok errors=0 f rel
@@ -376,13 +377,13 @@ self_check() {
 
   # 6. root-level *.md: the kit root keeps only its tracked docs.
   # AUTONOMOUS-RUN.md is allowed only until P3 moves it.
-  local -a root_allowed=(README.md CHANGELOG.md AUTONOMOUS-RUN.md) # AUTONOMOUS-RUN.md (until P3)
+  local -a root_allowed=(README.md CHANGELOG.md AUTONOMOUS-RUN.md RULES.md TODO.md INPROGRESS.md) # AUTONOMOUS-RUN.md (until P3); RULES/TODO/INPROGRESS are this repo's own
   for f in "$KIT_DIR/"*.md; do
     [[ -e "$f" ]] || continue
     rel="$(basename "$f")"
     exempt=0
     for w in "${root_allowed[@]}"; do [[ "$rel" == "$w" ]] && exempt=1; done
-    [[ $exempt -eq 1 ]] || kit_bad+=("root-level doc not allowed at the kit root: $rel (allowed: README.md, CHANGELOG.md; AUTONOMOUS-RUN.md until P3)")
+    [[ $exempt -eq 1 ]] || kit_bad+=("root-level doc not allowed at the kit root: $rel (allowed: README.md, CHANGELOG.md, AUTONOMOUS-RUN.md until P3, RULES.md, TODO.md, INPROGRESS.md)")
   done
 
   if [[ ${#missing[@]} -gt 0 || ${#bad_keys[@]} -gt 0 || ${#kit_bad[@]} -gt 0 ]]; then
