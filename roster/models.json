@@ -1,24 +1,4 @@
 {
-  "impl": {
-    "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
-    "family_hint": "hy4"
-  },
-  "review": {
-    "model": "fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us",
-    "family_hint": "ultramarine"
-  },
-  "explore": {
-    "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
-    "family_hint": "hy4"
-  },
-  "design-review": {
-    "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
-    "family_hint": "hy4"
-  },
-  "deep": {
-    "model": "github-copilot/claude-opus-5.5",
-    "family_hint": "claude"
-  },
   "global": {
     "cheap-code": {
       "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
@@ -61,7 +41,7 @@
       "description": "Read-only critique of an approach before code is written; the cheap design-review floor.",
       "next": "strong-design-review"
     },
-    "deep": {
+    "deep-consult": {
       "model": "github-copilot/claude-opus-5.5",
       "family_hint": "claude",
       "tier": "deep",
@@ -75,18 +55,18 @@
       "tier": "strong",
       "function": "code",
       "description": "Strong implementer after cheap-code stalls or a major review finding; fresh-family step follows on failure.",
-      "next": "strong-code-alternative"
+      "next": "alt-code"
     },
-    "strong-code-alternative": {
+    "alt-code": {
       "model": "github-copilot/claude-haiku-5.5",
       "family_hint": "claude",
       "variant": "high",
       "tier": "alt",
       "function": "code",
       "description": "Fresh-family implementer after strong-code fails or expresses doubt.",
-      "next": "strong-code-alternative2"
+      "next": "deep-code"
     },
-    "strong-code-alternative2": {
+    "deep-code": {
       "model": "github-copilot/claude-opus-5.5",
       "family_hint": "claude",
       "tier": "deep",
@@ -101,18 +81,18 @@
       "tier": "strong",
       "function": "review",
       "description": "Deeper implementation review from a different lineage than strong-code.",
-      "next": "strong-review-alternative"
+      "next": "alt-review"
     },
-    "strong-review-alternative": {
+    "alt-review": {
       "model": "fireworks-ai/accounts/fireworks/models/qwen4-max",
       "family_hint": "qwen",
       "variant": "high",
       "tier": "alt",
       "function": "review",
-      "description": "Lineage-valve re-review of strong-code-alternative output; read-only.",
-      "next": "strong-review-alternative2"
+      "description": "Lineage-valve re-review of alt-code output; read-only.",
+      "next": "deep-review"
     },
-    "strong-review-alternative2": {
+    "deep-review": {
       "model": "fireworks-ai/accounts/fireworks/models/qwen3p8-2p4t-a95b",
       "family_hint": "qwen",
       "variant": "xhigh",
@@ -128,18 +108,18 @@
       "tier": "strong",
       "function": "design",
       "description": "Strong design author for architectures cheap-design cannot settle.",
-      "next": "strong-design-alternative"
+      "next": "alt-design"
     },
-    "strong-design-alternative": {
+    "alt-design": {
       "model": "fireworks-ai/accounts/fireworks/models/qwen3p8-max",
       "family_hint": "qwen",
       "variant": "high",
       "tier": "alt",
       "function": "design",
       "description": "Fresh-family design escalation after strong-design fails or expresses doubt.",
-      "next": "strong-design-alternative2"
+      "next": "deep-design"
     },
-    "strong-design-alternative2": {
+    "deep-design": {
       "model": "github-copilot/claude-opus-5.5",
       "family_hint": "claude",
       "tier": "deep",
@@ -154,9 +134,9 @@
       "tier": "strong",
       "function": "design-review",
       "description": "Deeper design critique for work the cheap floor cannot settle; read-only.",
-      "next": "strong-design-review-alternative"
+      "next": "alt-design-review"
     },
-    "strong-design-review-alternative": {
+    "alt-design-review": {
       "model": "fireworks-ai/accounts/fireworks/models/inkling-2-small",
       "family_hint": "inkling",
       "tier": "alt",
@@ -170,10 +150,41 @@
       "function": "design-review",
       "description": "Vacant deep design-review slot — the ladder stops here.",
       "next": "stop"
+    },
+    "arbiter": {
+      "model": "github-copilot/gemini-4-argon",
+      "family_hint": "gemini",
+      "tier": "special",
+      "function": "arbiter",
+      "description": "Special seat outside the four tiers: rules on a contested major under the J2 policy only when admissible (family(arbiter) not shared with producer or reviewer); gemini-4-argon is provisional until the next catchup campaign.",
+      "next": "stop"
+    },
+    "cheap-explore": {
+      "model": "fireworks-ai/accounts/fireworks/models/hy4-flash",
+      "family_hint": "hy4",
+      "tier": "cheap",
+      "function": "explore",
+      "description": "Read-only codebase exploration — locate symbols, trace a simple flow, summarize; the cheapest acceptable model, never a premium reasoning model.",
+      "next": "stop"
     }
   },
-  "renamed": {},
-  "retired": [],
+  "renamed": {
+    "strong-code-alternative": "alt-code",
+    "strong-code-alternative2": "deep-code",
+    "strong-design-alternative": "alt-design",
+    "strong-design-alternative2": "deep-design",
+    "strong-design-review-alternative": "alt-design-review",
+    "strong-review-alternative": "alt-review",
+    "strong-review-alternative2": "deep-review",
+    "explore": "cheap-explore",
+    "deep": "deep-consult"
+  },
+  "retired": [
+    "impl",
+    "review",
+    "design-review",
+    "strong-design-review-alternative2"
+  ],
   "prices": {
     "_note": "reserved — consumed by the usage recorder (P1 item 7): dwk/stats.mjs reads the per-model rates below for est. cost. Rates are null until the owner or a catchup run fills them; a null rate prints $?, never a silent 0. checked = date of the last check; refresh at each catchup from the ai-model-bench repository (https://github.com/rakiz/ai-model-bench), its newest campaign data.",
     "github-copilot/claude-haiku-5.5": {

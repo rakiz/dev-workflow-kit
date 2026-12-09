@@ -1,46 +1,5 @@
 {
-  "project": {
-    "impl": {
-      "stage": "impl",
-      "label": "(project bulk)",
-      "decided_on": "I2-RG4 &middot; eval 2026-12-04",
-      "score": "11/14",
-      "cost": "$0.017",
-      "why": "The bulk implementer: most tokens spent in a session land here, so price per task dominates. hy4-flash took the seat from haiku-5.5 after production telemetry showed haiku's real price at $0.078/MTok blended (x8 its advertised rate) and a 5x step above 100K tokens that accounted for 95% of the bill — eval-day prices alone no longer justified it. hy4 scored 11/14 at $0.017/task (haiku 11.75 at $0.02–0.03 on eval day), on a flat price curve (to be confirmed by the context-profile pipeline). Any replacement must stay in this price class: a premium model here defeats the kit's cost goal even if it scores higher. Fallback if it regresses: inkling-2-small <code>default</code> (I2 13 at $0.082 — the measured strong rung, so only when the work truly needs it); a return to haiku requires its cliff-free price to be restored."
-    },
-    "review": {
-      "stage": "impl-review",
-      "label": "(project)",
-      "decided_on": "IR &middot; eval 2026-12-04",
-      "score": "4.25/5 (3/3 defects)",
-      "cost": "$0.014",
-      "why": "The mandatory re-reader of impl's work, deliberately a <strong>different model lineage than impl</strong>: same-family models share blind spots, so a reviewer from another family catches what the implementer's family systematically misses. ultramarine-1 replaced minimax-m3p1-flash <code>xhigh</code> (IR 4.0 at $0.047) with better recall (3/3 seeded defects), at one third of the price and roughly five times faster (34 s per review). The invariant is family-agnostic — reviewer family must differ from producer family — and the current pairing (hy4 &rarr; ultramarine) satisfies it. Fallback: minimax-m3p1-flash <code>xhigh</code> remains a lineage-legal reviewer for hy4-produced work (IR 4.33 on the earlier grid), then strong-review (sonnet <code>medium</code>) for a deeper pass."
-    },
-    "explore": {
-      "stage": "explore",
-      "label": "(read-only)",
-      "decided_on": "I2-RG4 &middot; eval 2026-12-04",
-      "score": "11/14",
-      "cost": "$0.017",
-      "why": "Read-only localization work: find symbols, trace a flow, correlate substantial code or documentation — high volume, low stakes, cheapest acceptable model wins. hy4-flash inherited the seat when deepseek-v4.1-flash was retired by its provider; it keeps the work inside the kit's cheap tier with no >100K price cliff. Cost and recall matter more than depth here, because the output is handed back to a model that will read the code again. Fallback if it regresses: any cliff-free model in the same price band, with inkling-2-small <code>default</code> as the measured stronger option (I2 13 at $0.082); never route exploration to a premium reasoning model by default."
-    },
-    "design-review": {
-      "stage": "design-review",
-      "label": "(project)",
-      "decided_on": "DR-v2 &middot; eval 2026-12-04",
-      "score": "9/14 (0 FP)",
-      "cost": "n/r",
-      "why": "Critiques an approach before code is written, when changing course is still cheap. The 2026-12-04 campaign resolved the family-rotation gap on the design axis: minimax-m3p1-flash remained the strong-design producer, so it could no longer review minimax designs — hy4-flash took both cheap design-review seats with DR2 9 and no false positives. It is a different lineage from the design producer, which is the property that makes the critique independent. Fallback if it regresses: inkling-2-small <code>default</code> (DR2 8.5), then muse-spark-open <code>max</code> (DR2 10/10); for high-stakes designs, escalate to strong-design-review rather than lowering the family bar."
-    },
-    "deep": {
-      "stage": "consult",
-      "label": "(project, human-authorized)",
-      "decided_on": "not on a decision bench",
-      "score": "&mdash;",
-      "cost": "$0.95–1.82",
-      "why": "A bounded consult rung, invoked only on the human's explicit per-occurrence authorization (the skill's deep-gate), never speculatively. It is deliberately <strong>off the escalation ladder</strong>: when cheap &rarr; strong &rarr; alternative is exhausted, the orchestrator asks the human before any deep spend. Runs rarely, so it is the one place where a top reasoning model is affordable and worth it, and Anthropic models are the natural choice here while the kit avoids premium prices everywhere else. It runs at the model's default reasoning effort, with no <code>variant</code>. Fallback: none automatic — the human decides; every deep occurrence is authorized separately, and no model is substituted without that decision."
-    }
-  },
+  "project": {},
   "global": {
     "cheap-code": {
       "stage": "impl",
@@ -82,37 +41,29 @@
       "cost": "n/r",
       "why": "Read-only critique of an approach before code is written, and the cheaper of the two design-review rungs. The 2026-12-04 arbitration moved this seat off minimax-m3p1-flash <code>medium</code> (DR2 5.5): minimax was now the strong-design producer and the family rule forbids a producer reviewing its own designs. hy4-flash won the replacement comparison at DR2 9 with no false positives, keeping the floor genuinely cheap and distinct from the design author haiku. Fallback if it regresses: inkling-2-small <code>default</code> (DR2 8.5), then muse-spark-open <code>max</code> (DR2 10/10, 10/10 categories) — never a model from the producer's family."
     },
-    "deep": {
-      "stage": "consult",
-      "label": "(global, human-authorized)",
-      "decided_on": "not on a decision bench",
-      "score": "&mdash;",
-      "cost": "~$1.50",
-      "why": "Promoted to the global roster in 0.9.7 for one bounded, read-only pass on a prepared execution-first brief, capped at $4 unless the brief says otherwise. It is a human-authorized consult, not a rung: the review prompts route majors along cheap &rarr; strong &rarr; alternative and, when that ladder is exhausted, the orchestrator asks the human. No deep-tier spend happens unattended, and each occurrence needs its own authorization recorded as early as the trigger is decidable. It is the same top Claude as the terminal code/design rungs, at default effort. Fallback: none automatic — stop and ask the human."
-    },
     "strong-code": {
       "stage": "impl",
       "label": "(global escalation)",
       "decided_on": "I2-RG4 &middot; eval 2026-12-04",
       "score": "13/14",
       "cost": "$0.082",
-      "why": "The strong implementation rung for work cheap-code demonstrably stalled on (two to three failed attempts with nothing learned) or a major finding escalated from cheap-review — predicted difficulty is never a trigger. inkling-2-small took the seat from minimax-m3p1-flash <code>xhigh</code>, whose I2-RG4 score collapsed to 2.0 in the 2026-11-25 maxfill run, and posted the best implementation score in the kit (13/14 at $0.082). Its family (inkling) differs from both cheap-code (hy4) and the review chain, so the escalation and review axes stay clean. Note the I2-RG4 gate is now saturated at 13 &gt; 11 and will be re-frozen at the next campaign. Fallback if it regresses: strong-code-alternative (haiku <code>high</code>, I2 8.83), then strong-code-alternative2 (opus), then the human."
+      "why": "The strong implementation rung for work cheap-code demonstrably stalled on (two to three failed attempts with nothing learned) or a major finding escalated from cheap-review — predicted difficulty is never a trigger. inkling-2-small took the seat from minimax-m3p1-flash <code>xhigh</code>, whose I2-RG4 score collapsed to 2.0 in the 2026-11-25 maxfill run, and posted the best implementation score in the kit (13/14 at $0.082). Its family (inkling) differs from both cheap-code (hy4) and the review chain, so the escalation and review axes stay clean. Note the I2-RG4 gate is now saturated at 13 &gt; 11 and will be re-frozen at the next campaign. Fallback if it regresses: alt-code (haiku <code>high</code>, I2 8.83), then deep-code (opus), then the human."
     },
-    "strong-code-alternative": {
+    "alt-code": {
       "stage": "impl",
       "label": "(fresh-family step)",
       "decided_on": "I2 &middot; eval 2026-11-16 (grid2; panel final 2026-11-19)",
       "score": "8.83/14",
       "cost": "~$0.15",
-      "why": "The cross-vendor escalation implementer after strong-code has failed or expressed doubt; a fresh family must re-read what the previous family already missed. haiku <code>high</code> took this seat from sonnet <code>high</code> on I2 8.83/14 at about $0.15/task (2-family panel 13.5/14) — the capability step above cheap-code (11.75) without paying for opus. Sonnet left the code ladder entirely for design escalation and holds no code rung. The effort is pinned in <code>models.json</code>: a replacement model may use a different effort scale, so check its <code>variant</code> by hand. Fallback if it regresses: strong-code-alternative2 (opus) and then the human; never fall back down to the rung that already failed."
+      "why": "The cross-vendor escalation implementer after strong-code has failed or expressed doubt; a fresh family must re-read what the previous family already missed. haiku <code>high</code> took this seat from sonnet <code>high</code> on I2 8.83/14 at about $0.15/task (2-family panel 13.5/14) — the capability step above cheap-code (11.75) without paying for opus. Sonnet left the code ladder entirely for design escalation and holds no code rung. The effort is pinned in <code>models.json</code>: a replacement model may use a different effort scale, so check its <code>variant</code> by hand. Fallback if it regresses: deep-code (opus) and then the human; never fall back down to the rung that already failed."
     },
-    "strong-code-alternative2": {
+    "deep-code": {
       "stage": "impl",
       "label": "(terminal)",
       "decided_on": "I2 &middot; eval 2026-11-16 (grid2, legacy terminal arm)",
       "score": "8.5/14",
       "cost": "$0.95–1.82",
-      "why": "Terminal implementation rung: the step before human intervention, reached only when both strong-code and strong-code-alternative have failed. opus keeps the seat because an expensive top model is acceptable where the alternative is handing an unresolved problem back to a human; its output must state what a human must decide. It is not on the default path and its 2026-11-16 score is a legacy arm, not a fresh campaign result — the 2026-12-04 campaign left all terminal deep rungs unchanged. Fallback: none — the ladder ends at the human, and deep spend needs separate authorization."
+      "why": "Terminal implementation rung: the step before human intervention, reached only when both strong-code and alt-code have failed. opus keeps the seat because an expensive top model is acceptable where the alternative is handing an unresolved problem back to a human; its output must state what a human must decide. It is not on the default path and its 2026-11-16 score is a legacy arm, not a fresh campaign result — the 2026-12-04 campaign left all terminal deep rungs unchanged. Fallback: none — the ladder ends at the human, and deep spend needs separate authorization."
     },
     "strong-review": {
       "stage": "impl-review",
@@ -120,17 +71,17 @@
       "decided_on": "IR &middot; eval 2026-11-16 (grid2; final 2026-11-19)",
       "score": "4.75/5 (4 valid runs)",
       "cost": "$0.09–0.10",
-      "why": "Re-reads strong-code's output from a different lineage (claude reviewing inkling), and is the deeper second pair of eyes when cheap-review's verdict is not enough. sonnet <code>medium</code> moved up from glm <code>high</code> on IR 4.75 (four valid runs 5;5;4;5 at $0.09–0.10) because the rung above the review floor must never be the floor's own family. It is unchanged in the 0.9.6 overhaul — still the best implementation-review result in the kit — and runs at the cheapest effort that catches everything. Fallback if it regresses: strong-review-alternative (qwen4-max <code>high</code>, IR 4.0 with 0 FP), then the terminal audit rung."
+      "why": "Re-reads strong-code's output from a different lineage (claude reviewing inkling), and is the deeper second pair of eyes when cheap-review's verdict is not enough. sonnet <code>medium</code> moved up from glm <code>high</code> on IR 4.75 (four valid runs 5;5;4;5 at $0.09–0.10) because the rung above the review floor must never be the floor's own family. It is unchanged in the 0.9.6 overhaul — still the best implementation-review result in the kit — and runs at the cheapest effort that catches everything. Fallback if it regresses: alt-review (qwen4-max <code>high</code>, IR 4.0 with 0 FP), then the terminal audit rung."
     },
-    "strong-review-alternative": {
+    "alt-review": {
       "stage": "impl-review",
       "label": "(lineage valve)",
       "decided_on": "IR &middot; eval 2026-12-04",
       "score": "4.0/5 (0 FP)",
       "cost": "$0.10",
-      "why": "A lineage valve as much as a quality step: it reviews strong-code-alternative output (claude family) from a genuinely different family and serves as the deeper re-review when strong-review still leaves doubt. qwen4-max <code>high</code> took the seat in the 0.9.6 overhaul — the CHANGELOG records &ldquo;qwen4-max @high on strong-review-alternative (IR 4.0, O 8/8)&rdquo; — replacing the provider-retired deepseek-v4p1-flash-1017 <code>high</code> (IR 3.62 at $0.12). The 2026-12-04 IR bench gives it 4.0/5 with 0 false positives at about $0.10/task, plus 8/8 on orchestration in the same campaign. Its qwen family differs from both claude (the author it re-reviews) and minimax (the strong-code producer), so the review and escalation axes stay clean; effort is pinned to <code>high</code> in <code>models.json</code>, the measured arm — a replacement model may use a different effort scale, so check its <code>variant</code> by hand. Fallback if it regresses: strong-review-alternative2 (qwen3p8-2p4t-a95b <code>xhigh</code>, IR 4.0 — it misses seeded defect 3 in both runs, so it is a last resort), then the human."
+      "why": "A lineage valve as much as a quality step: it reviews alt-code output (claude family) from a genuinely different family and serves as the deeper re-review when strong-review still leaves doubt. qwen4-max <code>high</code> took the seat in the 0.9.6 overhaul — the CHANGELOG records &ldquo;qwen4-max @high on alt-review (IR 4.0, O 8/8)&rdquo; — replacing the provider-retired deepseek-v4p1-flash-1017 <code>high</code> (IR 3.62 at $0.12). The 2026-12-04 IR bench gives it 4.0/5 with 0 false positives at about $0.10/task, plus 8/8 on orchestration in the same campaign. Its qwen family differs from both claude (the author it re-reviews) and minimax (the strong-code producer), so the review and escalation axes stay clean; effort is pinned to <code>high</code> in <code>models.json</code>, the measured arm — a replacement model may use a different effort scale, so check its <code>variant</code> by hand. Fallback if it regresses: deep-review (qwen3p8-2p4t-a95b <code>xhigh</code>, IR 4.0 — it misses seeded defect 3 in both runs, so it is a last resort), then the human."
     },
-    "strong-review-alternative2": {
+    "deep-review": {
       "stage": "impl-review",
       "label": "(terminal audit)",
       "decided_on": "IR &middot; eval 2026-11-16 (grid2)",
@@ -144,17 +95,17 @@
       "decided_on": "D &middot; eval 2026-12-04",
       "score": "8.5/11",
       "cost": "$0.15",
-      "why": "The strong design author for architectures cheap-design cannot settle — concurrency, migration, state machines, cross-system contracts — reached only after cheap-design fails or the stakes are genuinely unmeasurable. minimax <code>max</code> replaced deepseek-v4p1-flash-1017 <code>high</code> (D 9.81 at $0.12) as the <em>progressive primary</em>: the primary is slightly weaker (8.5) but about eight times cheaper at the rare rung, with qwen3p8-max <code>high</code> as the stronger escalation. It is slow (19–29 min) and non-monotone in effort (I2-RG4 collapses at <code>max</code>), so it is kept strictly on design. Because minimax authors the design, neither design-review seat may come from its family — that conflict is what drove the 0.9.6 design-review re-seat. Fallback if it regresses: strong-design-alternative (qwen3p8-max <code>high</code>)."
+      "why": "The strong design author for architectures cheap-design cannot settle — concurrency, migration, state machines, cross-system contracts — reached only after cheap-design fails or the stakes are genuinely unmeasurable. minimax <code>max</code> replaced deepseek-v4p1-flash-1017 <code>high</code> (D 9.81 at $0.12) as the <em>progressive primary</em>: the primary is slightly weaker (8.5) but about eight times cheaper at the rare rung, with qwen3p8-max <code>high</code> as the stronger escalation. It is slow (19–29 min) and non-monotone in effort (I2-RG4 collapses at <code>max</code>), so it is kept strictly on design. Because minimax authors the design, neither design-review seat may come from its family — that conflict is what drove the 0.9.6 design-review re-seat. Fallback if it regresses: alt-design (qwen3p8-max <code>high</code>)."
     },
-    "strong-design-alternative": {
+    "alt-design": {
       "stage": "design",
       "label": "(fresh-family step)",
       "decided_on": "D &middot; eval 2026-12-04",
       "score": "8.0–9.25/11 (executed proofs)",
       "cost": "$1.25",
-      "why": "The design escalation after strong-design fails or expresses doubt: a different family re-reads what minimax already produced. qwen3p8-max <code>high</code> replaced sonnet <code>high</code> (D 8.4 at $0.40–1.26) because it is the only design arm in the campaign with fully executed proofs (3/3) — 8.0 on the spec panel, 9.25 on the pre-spec fold — at comparable price. Its family (qwen) differs from both minimax (design producer) and muse (design-review), satisfying both rotation axes. Fallback if it regresses: strong-design-alternative2 (opus), then the human; do not send design work to qwen's cheaper sibling, which cannot author designs."
+      "why": "The design escalation after strong-design fails or expresses doubt: a different family re-reads what minimax already produced. qwen3p8-max <code>high</code> replaced sonnet <code>high</code> (D 8.4 at $0.40–1.26) because it is the only design arm in the campaign with fully executed proofs (3/3) — 8.0 on the spec panel, 9.25 on the pre-spec fold — at comparable price. Its family (qwen) differs from both minimax (design producer) and muse (design-review), satisfying both rotation axes. Fallback if it regresses: deep-design (opus), then the human; do not send design work to qwen's cheaper sibling, which cannot author designs."
     },
-    "strong-design-alternative2": {
+    "deep-design": {
       "stage": "design",
       "label": "(terminal)",
       "decided_on": "D &middot; eval 2026-11-16 (grid2, legacy terminal arm)",
@@ -168,15 +119,39 @@
       "decided_on": "DR-v2 &middot; eval 2026-12-04",
       "score": "10/14 (10/10 categories)",
       "cost": "n/r (IR $0.07)",
-      "why": "The deeper design critique, for work that needs more than the cheap floor and for designs produced by strong-design-alternative. muse-spark-open <code>max</code> took the seat from minimax <code>xhigh</code> (DR2 7.5 with a false positive in maxfill): it covered all 10 seeded categories at DR2 10/14 and is from a family distinct from both minimax and qwen3p8, so it can review either design producer. Effort is pinned to <code>max</code>, the measured arm. Because both design-review seats now come from different families (hy4 at the floor, muse here), the earlier single-family SPOF on the design-review axis is gone. Fallback if it regresses: strong-design-review-alternative (inkling-2-small, DR2 8.5), then the human."
+      "why": "The deeper design critique, for work that needs more than the cheap floor and for designs produced by alt-design. muse-spark-open <code>max</code> took the seat from minimax <code>xhigh</code> (DR2 7.5 with a false positive in maxfill): it covered all 10 seeded categories at DR2 10/14 and is from a family distinct from both minimax and qwen3p8, so it can review either design producer. Effort is pinned to <code>max</code>, the measured arm. Because both design-review seats now come from different families (hy4 at the floor, muse here), the earlier single-family SPOF on the design-review axis is gone. Fallback if it regresses: alt-design-review (inkling-2-small, DR2 8.5), then the human."
     },
-    "strong-design-review-alternative": {
+    "alt-design-review": {
       "stage": "design-review",
       "label": "(cross-vendor step)",
       "decided_on": "DR-v2 &middot; eval 2026-12-04",
       "score": "8.5/14",
       "cost": "n/r (IR $0.016)",
-      "why": "Reviews a design produced by strong-design-alternative from yet another lineage, and acts as the deeper re-review when strong-design-review's verdict still feels risky. inkling-2-small replaced gemini-4-argon <code>high</code> on the 2026-12-04 evidence (DR2 8.5, versus argon's prior 9.5 on a different campaign cell); its inkling family differs from qwen3p8 (design producer) and muse (the primary design reviewer). The row's per-task figure is the recorded implementation-review arm; no separate DR-v2 cost was recorded. Fallback if it regresses: the ladder stops here, then the human — the former <code>alternative2</code> seat was deleted and must not be reinstated without a new decision."
+      "why": "Reviews a design produced by alt-design from yet another lineage, and acts as the deeper re-review when strong-design-review's verdict still feels risky. inkling-2-small replaced gemini-4-argon <code>high</code> on the 2026-12-04 evidence (DR2 8.5, versus argon's prior 9.5 on a different campaign cell); its inkling family differs from qwen3p8 (design producer) and muse (the primary design reviewer). The row's per-task figure is the recorded implementation-review arm; no separate DR-v2 cost was recorded. Fallback if it regresses: the ladder stops here, then the human — the former <code>alternative2</code> seat was deleted and must not be reinstated without a new decision."
+    },
+    "deep-consult": {
+      "stage": "consult",
+      "label": "(global, human-authorized)",
+      "decided_on": "not on a decision bench",
+      "score": "&mdash;",
+      "cost": "~$1.50",
+      "why": "Promoted to the global roster in 0.9.7 for one bounded, read-only pass on a prepared execution-first brief, capped at $4 unless the brief says otherwise. It is a human-authorized consult, not a rung: the review prompts route majors along cheap &rarr; strong &rarr; alternative and, when that ladder is exhausted, the orchestrator asks the human. No deep-tier spend happens unattended, and each occurrence needs its own authorization recorded as early as the trigger is decidable. It is the same top Claude as the terminal code/design rungs, at default effort. Fallback: none automatic — stop and ask the human."
+    },
+    "cheap-explore": {
+      "stage": "explore",
+      "label": "(global read-only)",
+      "decided_on": "I2-RG4 &middot; eval 2026-12-04",
+      "score": "11/14",
+      "cost": "$0.017",
+      "why": "Read-only localization work: find symbols, trace a flow, correlate substantial code or documentation — high volume, low stakes, cheapest acceptable model wins. hy4-flash inherited the seat when deepseek-v4.1-flash was retired by its provider; it keeps the work inside the kit's cheap tier with no >100K price cliff. Cost and recall matter more than depth here, because the output is handed back to a model that will read the code again. Fallback if it regresses: any cliff-free model in the same price band, with inkling-2-small <code>default</code> as the measured stronger option (I2 13 at $0.082); never route exploration to a premium reasoning model by default."
+    },
+    "arbiter": {
+      "stage": "arbiter",
+      "label": "(special seat, no ladder)",
+      "decided_on": "owner rulings D-A16 / D-A18 &middot; provisional",
+      "score": "&mdash;",
+      "cost": "n/r",
+      "why": "A special seat outside the four tiers: it rules on a contested major only under the J2 policy (G4 bound exhausted, major still contested with evidence, admissible family triple, dispute packet <= ~8K tokens). Inadmissible means the human, with no arbiter spend. gemini-4-argon is provisional until the next catchup campaign — argon left every roster seat on 2026-12-04 but survives as a reserved prices entry. With no gemini family on the roster, every current dispute pair is admissible; the plan's old alt-design-review/argon example is stale. No seat was re-seated by the rename: all other model cells are unchanged."
     }
   },
   "order": [
@@ -185,17 +160,19 @@
     "cheap-mech",
     "cheap-design",
     "cheap-design-review",
-    "deep",
+    "cheap-explore",
+    "deep-consult",
     "strong-code",
-    "strong-code-alternative",
-    "strong-code-alternative2",
+    "alt-code",
+    "deep-code",
     "strong-review",
-    "strong-review-alternative",
-    "strong-review-alternative2",
+    "alt-review",
+    "deep-review",
     "strong-design",
-    "strong-design-alternative",
-    "strong-design-alternative2",
+    "alt-design",
+    "deep-design",
     "strong-design-review",
-    "strong-design-review-alternative"
+    "alt-design-review",
+    "arbiter"
   ]
 }

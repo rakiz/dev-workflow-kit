@@ -8,7 +8,7 @@ providers (Fireworks, GitHub Copilot) — swap freely via `roster/models.json`.
 
 Use this page as the yardstick when a configured model becomes unavailable and
 a replacement must be chosen: same role, comparable cost per MTok, and for
-`review` must be a different model lineage than `impl`.
+for `cheap-review` must be a different model lineage than `cheap-code`.
 
 ## Effective roster (generated)
 
@@ -19,69 +19,52 @@ The block below is generated from `roster/models.json` by `roster/build.sh` — 
 
 | Seat | Model | Variant | Family |
 |---|---|---|---|
-| `impl` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
-| `review` | `fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us` | — | ultramarine |
-| `explore` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
-| `design-review` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
-| `deep` | `github-copilot/claude-opus-5.5` | — | claude |
 
 **Global roster** (`roster/global-agent/*.md`, `init.sh --global`):
 
 | Agent | Model | Variant | Family |
 |---|---|---|---|
+| `alt-code` | `github-copilot/claude-haiku-5.5` | high | claude |
+| `alt-design-review` | `fireworks-ai/accounts/fireworks/models/inkling-2-small` | — | inkling |
+| `alt-design` | `fireworks-ai/accounts/fireworks/models/qwen3p8-max` | high | qwen |
+| `alt-review` | `fireworks-ai/accounts/fireworks/models/qwen4-max` | high | qwen |
+| `arbiter` | `github-copilot/gemini-4-argon` | — | gemini |
 | `cheap-code` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
 | `cheap-design-review` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
 | `cheap-design` | `github-copilot/claude-haiku-5.5` | medium | claude |
+| `cheap-explore` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
 | `cheap-mech` | `fireworks-ai/accounts/fireworks/models/hy4-flash` | — | hy4 |
 | `cheap-review` | `fireworks-ai/accounts/fireworks/models/ultramarine-1-flash-us` | — | ultramarine |
-| `deep` | `github-copilot/claude-opus-5.5` | — | claude |
-| `strong-code-alternative` | `github-copilot/claude-haiku-5.5` | high | claude |
-| `strong-code-alternative2` | `github-copilot/claude-opus-5.5` | — | claude |
+| `deep-code` | `github-copilot/claude-opus-5.5` | — | claude |
+| `deep-consult` | `github-copilot/claude-opus-5.5` | — | claude |
+| `deep-design` | `github-copilot/claude-opus-5.5` | — | claude |
+| `deep-review` | `fireworks-ai/accounts/fireworks/models/qwen3p8-2p4t-a95b` | xhigh | qwen |
 | `strong-code` | `fireworks-ai/accounts/fireworks/models/inkling-2-small` | — | inkling |
-| `strong-design-alternative` | `fireworks-ai/accounts/fireworks/models/qwen3p8-max` | high | qwen |
-| `strong-design-alternative2` | `github-copilot/claude-opus-5.5` | — | claude |
-| `strong-design-review-alternative` | `fireworks-ai/accounts/fireworks/models/inkling-2-small` | — | inkling |
 | `strong-design-review` | `fireworks-ai/accounts/fireworks/models/muse-spark-open` | max | muse |
 | `strong-design` | `fireworks-ai/accounts/fireworks/models/minimax-m3p1-flash` | max | minimax |
-| `strong-review-alternative` | `fireworks-ai/accounts/fireworks/models/qwen4-max` | high | qwen |
-| `strong-review-alternative2` | `fireworks-ai/accounts/fireworks/models/qwen3p8-2p4t-a95b` | xhigh | qwen |
 | `strong-review` | `github-copilot/claude-sonnet-5.5` | medium | claude |
 <!-- END GENERATED: roster -->
 
-## Two scopes
+## One scope — the global roster
 
-`models.json` models two independent rosters:
+At P3 the five project agents retired and their top-level map was removed;
+`models.json` now models one roster, in the `"global"` section. Its names
+are tier-prefixed: `cheap-` for bulk work, `strong-` for the escalation and
+audit rungs, `alt-` for fresh-family steps, `deep-` for the terminals, plus
+the off-ladder `deep-consult` advisor and the `arbiter` special seat. The
+vacant `deep-design-review` key has no file: it is a data-only STOP cell.
 
-- **Project roster** — the flat top-level map (`impl`, `review`, `explore`,
-  `design-review`, `deep`), installed into a project's `.opencode/agent/` by
-  `init.sh`. The pipeline agents of a project that adopts the kit.
-- **Global roster** — the `"global"` section (`cheap-code`, `cheap-design`,
-  `cheap-design-review`, `cheap-mech`, `cheap-review`, `deep`, `strong-code`,
-  `strong-code-alternative`, `strong-code-alternative2`, `strong-design`,
-  `strong-design-alternative`, `strong-design-alternative2`,
-  `strong-design-review`, `strong-design-review-alternative`,
-  `strong-review`,
-  `strong-review-alternative`, `strong-review-alternative2`),
-  the session-level roster installed into
-  `${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}/agent/` by `init.sh
-  --global`, available in every opencode session.
-
-The two name sets are disjoint, and that is by design: the project roster
-keeps its pure function names (`impl`, `review`, `deep`, ...), while the
-global roster is distinguished by its price-class prefixes (`cheap-` for
-bulk work, `strong-` for escalation and audit rungs) — a name exists in at
-most one scope. In a project that ships its own pipeline agents, the
-project-level agents are the intended pipeline; the global roster remains
-the fallback for projects (or ad-hoc work) without the kit's pipeline — the
-roster agents' descriptions say so explicitly. Each scope has its own lock
-file next to its own agents, so the two rosters sync independently through
-`--update` (`--update --global` for the roster).
+The roster installs into
+`${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}/agent/` by `init.sh
+--global`, available in every opencode session, including ad-hoc work
+without an installed project pipeline. It has its own lock file next to its
+agents and syncs with `--update --global`.
 
 ## The cost logic of the kit
 
 The explicit goal of the kit is to **lower the cost of AI sessions**. Direct
 Anthropic models are excellent but expensive; they are reserved for the rare
-escalation path (`deep`). The bulk of the work (implementing, reviewing,
+escalation path (`deep-consult`). The bulk of the work (implementing, reviewing,
 exploring) runs on much cheaper models — a good frontier model costs a
 fraction of a top-tier model per MTok, and the pipeline is designed so that
 quality is recovered by review and escalation, not by expensive generation.
@@ -178,13 +161,13 @@ Critiques an approach before code is written, when changing course is still
 cheap. The 2026-12-04 campaign resolved the family-rotation gap on the design
 axis: minimax-m3p1-flash remained the strong-design producer, so it could no
 longer review minimax designs; hy4-flash took both cheap design-review seats
-(project `design-review` and global `cheap-design-review`) at DR2 9 with no
+(`cheap-design-review`) at DR2 9 with no
 false positives. It is a different lineage from the design producer, which is
 what makes the critique independent; sharing hy4's family with the implementer
 is fine here — a design critique is not an impl review, and the family rule
 that binds is reviewer ≠ design producer. For a high-stakes design, escalate:
 `strong-design-review` (`muse-spark-open` `max`, DR2 10/10 with 10/10 seeded
-categories) → `strong-design-review-alternative` (`inkling-2-small`, DR2 8.5),
+categories) → `alt-design-review` (`inkling-2-small`, DR2 8.5),
 then the human — the `-alternative2` rung was deleted in P0, so the ladder
 stops there. Fallback if the floor regresses: inkling-2-small `default`
 (DR2 8.5), then muse-spark-open `max`; never a model from the design
@@ -243,14 +226,16 @@ Two rules bind the whole grid:
 <!-- BEGIN GENERATED: tier-grid -->
 The grid below is generated from `tier`/`function`/`description`/`next` in `roster/models.json`; scores and costs come from `roster/fragments/leaderboard-seats.json`. Do not edit it by hand.
 
-| Function \ tier | cheap | strong | alt | deep |
-|---|---|---|---|---|
-| design | `cheap-design` **claude-haiku-5.5** `medium` — 8.08/11 @ ~$0.02 — First design draft — options, tradeoffs and rollout — before any code exists. (next → `strong-design`) | `strong-design` **minimax-m3p1-flash** `max` — 8.5/11 @ $0.15 — Strong design author for architectures cheap-design cannot settle. (next → `strong-design-alternative`) | `strong-design-alternative` **qwen3p8-max** `high` — 8.0–9.25/11 (executed proofs) @ $1.25 — Fresh-family design escalation after strong-design fails or expresses doubt. (next → `strong-design-alternative2`) | `strong-design-alternative2` **claude-opus-5.5** — 9.58/11 @ $1.82 — Terminal design author before the human; states what a human must decide. (next: stop) |
-| design-review | `cheap-design-review` **hy4-flash** — 9/14 (0 FP) @ n/r — Read-only critique of an approach before code is written; the cheap design-review floor. (next → `strong-design-review`) | `strong-design-review` **muse-spark-open** `max` — 10/14 (10/10 categories) @ n/r (IR $0.07) — Deeper design critique for work the cheap floor cannot settle; read-only. (next → `strong-design-review-alternative`) | `strong-design-review-alternative` **inkling-2-small** — 8.5/14 @ n/r (IR $0.016) — Cross-vendor design re-review; the design-review ladder stops here. (next: stop) | **vacant → STOP** — Vacant deep design-review slot — the ladder stops here. (next: `stop`) |
-| code (impl) | `cheap-code` **hy4-flash** — 11/14 @ $0.017 — Bulk implementer for large-context, multi-file work; pair with cheap-review before trusting the result. (next → `strong-code`) | `strong-code` **inkling-2-small** — 13/14 @ $0.082 — Strong implementer after cheap-code stalls or a major review finding; fresh-family step follows on failure. (next → `strong-code-alternative`) | `strong-code-alternative` **claude-haiku-5.5** `high` — 8.83/14 @ ~$0.15 — Fresh-family implementer after strong-code fails or expresses doubt. (next → `strong-code-alternative2`) | `strong-code-alternative2` **claude-opus-5.5** — 8.5/14 @ $0.95–1.82 — Terminal implementation rung before the human; states what a human must decide. (next: stop) |
-| mech | `cheap-mech` **hy4-flash** — 11/14 @ $0.017 — Small mechanical, well-scoped edits; ambiguous work goes sideways to cheap-code, not up the ladder. (next → `cheap-code`) | — | — | — |
-| code-review | `cheap-review` **ultramarine-1-flash-us** — 4.25/5 (3/3 defects) @ $0.014 — Read-only review floor for cheap-code output, from a genuinely different model lineage. (next → `strong-review`) | `strong-review` **claude-sonnet-5.5** `medium` — 4.75/5 (4 valid runs) @ $0.09–0.10 — Deeper implementation review from a different lineage than strong-code. (next → `strong-review-alternative`) | `strong-review-alternative` **qwen4-max** `high` — 4.0/5 (0 FP) @ $0.10 — Lineage-valve re-review of strong-code-alternative output; read-only. (next → `strong-review-alternative2`) | `strong-review-alternative2` **qwen3p8-2p4t-a95b** `xhigh` — 4.0/5 @ $0.95–1.19 — Terminal read-only code audit before the human. (next: stop) |
-| advisor | — | — | — | `deep` **claude-opus-5.5** — &mdash; @ ~$1.50 — Human-authorized bounded consult, off the escalation ladder; stop and ask the human. (next: stop) |
+| Function \ tier | cheap | strong | alt | deep | special (no ladder) |
+|---|---|---|---|---|---|
+| design | `cheap-design` **claude-haiku-5.5** `medium` — 8.08/11 @ ~$0.02 — First design draft — options, tradeoffs and rollout — before any code exists. (next → `strong-design`) | `strong-design` **minimax-m3p1-flash** `max` — 8.5/11 @ $0.15 — Strong design author for architectures cheap-design cannot settle. (next → `alt-design`) | `alt-design` **qwen3p8-max** `high` — 8.0–9.25/11 (executed proofs) @ $1.25 — Fresh-family design escalation after strong-design fails or expresses doubt. (next → `deep-design`) | `deep-design` **claude-opus-5.5** — 9.58/11 @ $1.82 — Terminal design author before the human; states what a human must decide. (next: stop) | — |
+| design-review | `cheap-design-review` **hy4-flash** — 9/14 (0 FP) @ n/r — Read-only critique of an approach before code is written; the cheap design-review floor. (next → `strong-design-review`) | `strong-design-review` **muse-spark-open** `max` — 10/14 (10/10 categories) @ n/r (IR $0.07) — Deeper design critique for work the cheap floor cannot settle; read-only. (next → `alt-design-review`) | `alt-design-review` **inkling-2-small** — 8.5/14 @ n/r (IR $0.016) — Cross-vendor design re-review; the design-review ladder stops here. (next: stop) | **vacant → STOP** — Vacant deep design-review slot — the ladder stops here. (next: `stop`) | — |
+| code (impl) | `cheap-code` **hy4-flash** — 11/14 @ $0.017 — Bulk implementer for large-context, multi-file work; pair with cheap-review before trusting the result. (next → `strong-code`) | `strong-code` **inkling-2-small** — 13/14 @ $0.082 — Strong implementer after cheap-code stalls or a major review finding; fresh-family step follows on failure. (next → `alt-code`) | `alt-code` **claude-haiku-5.5** `high` — 8.83/14 @ ~$0.15 — Fresh-family implementer after strong-code fails or expresses doubt. (next → `deep-code`) | `deep-code` **claude-opus-5.5** — 8.5/14 @ $0.95–1.82 — Terminal implementation rung before the human; states what a human must decide. (next: stop) | — |
+| mech | `cheap-mech` **hy4-flash** — 11/14 @ $0.017 — Small mechanical, well-scoped edits; ambiguous work goes sideways to cheap-code, not up the ladder. (next → `cheap-code`) | — | — | — | — |
+| code-review | `cheap-review` **ultramarine-1-flash-us** — 4.25/5 (3/3 defects) @ $0.014 — Read-only review floor for cheap-code output, from a genuinely different model lineage. (next → `strong-review`) | `strong-review` **claude-sonnet-5.5** `medium` — 4.75/5 (4 valid runs) @ $0.09–0.10 — Deeper implementation review from a different lineage than strong-code. (next → `alt-review`) | `alt-review` **qwen4-max** `high` — 4.0/5 (0 FP) @ $0.10 — Lineage-valve re-review of alt-code output; read-only. (next → `deep-review`) | `deep-review` **qwen3p8-2p4t-a95b** `xhigh` — 4.0/5 @ $0.95–1.19 — Terminal read-only code audit before the human. (next: stop) | — |
+| explore | `cheap-explore` **hy4-flash** — 11/14 @ $0.017 — Read-only codebase exploration — locate symbols, trace a simple flow, summarize; the cheapest acceptable model, never a premium reasoning model. (next: stop) | — | — | — | — |
+| advisor | — | — | — | `deep-consult` **claude-opus-5.5** — &mdash; @ ~$1.50 — Human-authorized bounded consult, off the escalation ladder; stop and ask the human. (next: stop) | — |
+| arbiter | — | — | — | — | `arbiter` **gemini-4-argon** — &mdash; @ n/r — Special seat outside the four tiers: rules on a contested major under the J2 policy only when admissible (family(arbiter) not shared with producer or reviewer); gemini-4-argon is provisional until the next catchup campaign. (next: stop) |
 <!-- END GENERATED: tier-grid -->
 
 The dated decision records below (v2 2026-11-17, final 2026-11-19) are history:
@@ -265,7 +250,7 @@ review can no longer both be claude-family), `cheap-design` glm→**haiku**
 `medium` (glm cannot author designs: ≤1/11 at every effort), `strong-design`
 s5.5→**1017** `high` (8.25 vs 7 at a quarter of the cost),
 `strong-design-review` 1017→**minimax** `xhigh` (11.5/14 vs 5.5),
-`strong-design-alternative` terra→**hydrogen** `high` (6 vs 4 on D; hydrogen
+`alt-design` terra→**hydrogen** `high` (6 vs 4 on D; hydrogen
 is REFUTED for review rungs — IR 1–2 FP/run — keep it off review seats).
 The hard rule is unchanged: **impl and review are never the same family**.
 
@@ -282,27 +267,27 @@ of truth; confirmation runs r91–r94, m83/m84):
    5;5;4;5, trace restored — @ $0.09/task). Rationale: a fresh family vs the
    minimax floor it escalates from; the rung above the floor is never the
    floor's own family.
-3. `strong-review-alternative` sonnet `medium` → **1017 `high`** (IR 3.62
+3. `alt-review` sonnet `medium` → **1017 `high`** (IR 3.62
    bonus-inclusive @ $0.016/task). New holder — the lineage-legal fallback
    rung: deepseek reviews claude/glm/minimax-produced work. muse `medium`
    (IR 4.56 re-folded 11-20 from 3.75, 4 valid runs) scores higher but at 5–7× the cost — price wins
    at near-parity.
-4. `strong-design-alternative` hydrogen `high` → **sonnet `high`** (D 8.4 in the
+4. `alt-design` hydrogen `high` → **sonnet `high`** (D 8.4 in the
    cell — clean re-fold 8 (owner ruling 11-20) + H4 fold v3 +0.4 (039850d; 2026-11-19 RESULTS §7.3) — 4 runs 7.5;DNF;8.5;8.5, r92 DNF, 30-min watchdog required — @ $0.83/task).
    Rationale: hydrogen's 5.5 sits below the cheap tier (haiku medium 8.08) —
    an escalation rung below the floor it escalates to is not an escalation.
-5. `strong-code-alternative` sonnet `high` → **haiku `high`** (I2 8.83/14 @
+5. `alt-code` sonnet `high` → **haiku `high`** (I2 8.83/14 @
    ~$0.15/task; RG4 2-family panel 13.5/14 — ties opus at 13.5, see RESULTS §7.1 — the capability step above cheap-code (RG4 11.75)). Sonnet `high`
-   left the code ladder for `strong-design-alternative`; it holds no code
+   left the code ladder for `alt-design`; it holds no code
    rung.
 
 Unchanged: `strong-code` minimax `xhigh` (7.04 re-folded 11-20),
-`strong-review-alternative2` qwen `xhigh` (IR 4.0 — 2 runs 4;4, misses
+`deep-review` qwen `xhigh` (IR 4.0 — 2 runs 4;4, misses
 seeded-3 both runs), orchestration glm `high` (O 7). The hard rule is
 unchanged: **impl and review are never the same family**.
 
 **Project vs global — impl/review pairing.** Both rosters now pair hy4-flash
-with ultramarine-1: the project roster pairs `impl` `hy4-flash` / `review`
+with ultramarine-1: the global roster pairs `cheap-code` `hy4-flash` / `cheap-review`
 `ultramarine-1-flash-us` (`models.json` "impl" / "review"), and the global
 roster pairs `cheap-code` `hy4-flash` / `cheap-review` `ultramarine-1-flash-us`.
 The 0.9.6 overhaul moved both bulk impl seats off haiku (real price
@@ -323,7 +308,7 @@ dominated by terra), grok = grok-4.7 (shelf), pro = deepseek-v4-pro (off roster
 11-16: old gateway id dead AND the reported direct-Fireworks equivalent probed
 404 — restore only when an id actually resolves), 1017 = deepseek-v4p1-flash-1017
 (provider-retired 2026-12), argon = gemini-4-argon (replaced on
-strong-design-review-alternative 2026-12), hydrogen = gemini-4-hydrogen (off
+alt-design-review 2026-12), hydrogen = gemini-4-hydrogen (off
 roster 11-17), terra = gpt-6.1-terra.
 
 Eval 2026-09-30 addendum — qwen and pro join as the 7th/8th families
@@ -338,10 +323,10 @@ qwen `xhigh` pays for itself on review/T1 only; pro `max` never pays
 accessible; **grok is the documented fallback for both `alternative2`
 rungs**: the team's internal managed-settings draft whitelists pro
 but not qwen, so when the managed layer lands on a machine,
-swap `strong-review-alternative2` back to grok.
+swap `deep-review` back to grok.
 
 Eval 2026-10-14 addendum — gemini-4-argon `high` takes the
-`strong-design-review-alternative` rung (was s5.5 `medium`): argon `high` T4
+`alt-design-review` rung (was s5.5 `medium`): argon `high` T4
 9/10 average over 2 runs (10, 8) at ~$0.09/task vs s5.5's ~$0.13 — rung
 swap, one more distinct lineage in the cross-review chain.
 
@@ -389,13 +374,13 @@ The global roster carries its variant defaults in `roster/models.json`'s
 
 - **No `variant` entry (9 roles):** `cheap-code`, `cheap-mech`, `cheap-design-review`
   (all hy4-flash), `cheap-review` (ultramarine-1-flash-us), `strong-code` and
-  `strong-design-review-alternative` (inkling-2-small), `strong-code-alternative2`,
-  `strong-design-alternative2` and `deep` (opus).
-- **Pinned:** `cheap-design` haiku `medium` (D 8.08), `strong-code-alternative`
+  `alt-design-review` (inkling-2-small), `deep-code`,
+  `deep-design` and `deep-consult` (opus).
+- **Pinned:** `cheap-design` haiku `medium` (D 8.08), `alt-code`
   haiku `high` (I2 8.83), `strong-review` sonnet `medium` (IR 4.75),
-  `strong-review-alternative` qwen4-max `high` (IR 4.0),
-  `strong-review-alternative2` qwen3p8-2p4t-a95b `xhigh` (IR 4.0),
-  `strong-design` minimax `max` (D 8.5), `strong-design-alternative`
+  `alt-review` qwen4-max `high` (IR 4.0),
+  `deep-review` qwen3p8-2p4t-a95b `xhigh` (IR 4.0),
+  `strong-design` minimax `max` (D 8.5), `alt-design`
   qwen3p8-max `high` (D 8.0–9.25), `strong-design-review` muse-spark-open
   `max` (DR2 10/10).
 

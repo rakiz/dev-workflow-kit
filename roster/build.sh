@@ -54,9 +54,8 @@ REV_END='<!-- END GENERATED: review-checklist -->'
 REVIEW_TARGETS=(
   "roster/global-agent/cheap-review.md"
   "roster/global-agent/strong-review.md"
-  "roster/global-agent/strong-review-alternative.md"
-  "roster/global-agent/strong-review-alternative2.md"
-  "workflow/agent/review.md"
+  "roster/global-agent/alt-review.md"
+  "roster/global-agent/deep-review.md"
 )
 
 die() { echo "roster/build.sh: $*" >&2; exit 2; }
@@ -142,7 +141,9 @@ render_models_block() {
 # leaderboard fragment (which stays bench-data-only — no duplicated tier).
 # A vacant seat has no file and no model; it renders as a STOP cell. Unknown
 # tier/function values fail closed rather than silently dropping a rung.
-TIER_COLUMNS=(cheap strong alt deep)
+# "special" is the arbiter's non-tier column: a seat outside the four tiers
+# (OD-5), not a fifth rung tier.
+TIER_COLUMNS=(cheap strong alt deep special)
 # Includes seats added by the later rename switch; empty functions emit no row.
 FUNCTION_ORDER=(design design-review code mech review explore advisor arbiter)
 
@@ -198,8 +199,8 @@ render_tier_grid() {
       | join("\u001f")' "$SRC_JSON")
   echo "The grid below is generated from \`tier\`/\`function\`/\`description\`/\`next\` in \`roster/models.json\`; scores and costs come from \`roster/fragments/leaderboard-seats.json\`. Do not edit it by hand."
   echo
-  echo '| Function \ tier | cheap | strong | alt | deep |'
-  echo '|---|---|---|---|---|'
+  echo '| Function \ tier | cheap | strong | alt | deep | special (no ladder) |'
+  echo '|---|---|---|---|---|---|'
   local fn label row
   for fi in "${!FUNCTION_ORDER[@]}"; do
     [[ "${seen[$fi]:-0}" == 1 ]] || continue

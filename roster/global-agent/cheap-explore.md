@@ -1,7 +1,7 @@
 ---
 # Model and model family are injected at install time by init.sh from the kit's models.json.
 mode: subagent
-description: "Fast read-only exploration of the codebase: locate files/symbols, trace a simple flow, summarize."
+description: "Read-only codebase exploration: locate files and symbols (file:line), trace a simple flow, summarize a module. Cheap tier, no design decisions and no bug fixes — say so and stop when the question goes beyond exploration."
 permission:
   edit: deny
   bash:

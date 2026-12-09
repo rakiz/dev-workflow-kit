@@ -329,7 +329,6 @@ self_check() {
     "$KIT_DIR/workflow/skill/scratch-workflow/SKILL.md"
     "$KIT_DIR/roster/templates/PREAUTH.md"
     "$KIT_DIR/command/apprentice.md"
-    "$KIT_DIR/workflow/agent"
     "$KIT_DIR/roster/global-agent"
     "$KIT_DIR/workflow/templates/dev-workflow.json"
     "$KIT_DIR/workflow/templates/TODO.md"
@@ -351,11 +350,10 @@ self_check() {
   for p in "${required[@]}"; do
     [[ -e "$p" ]] || missing+=("$p (missing)")
   done
-  # the agent copy loops glob the .md files: an empty directory would
-  # silently install nothing
+  # the roster copy loop globs the .md files: an empty directory would
+  # silently install nothing. The project agents retired at P3; the global
+  # roster is the only kit-shipped agent source now.
   local -a _mds
-  _mds=("$KIT_DIR/workflow/agent/"*.md)
-  [[ -e "${_mds[0]}" ]] || missing+=("$KIT_DIR/workflow/agent/*.md (no .md file)")
   _mds=("$KIT_DIR/roster/global-agent/"*.md)
   [[ -e "${_mds[0]}" ]] || missing+=("$KIT_DIR/roster/global-agent/*.md (no .md file)")
 
@@ -1264,7 +1262,7 @@ warn_shadowed_agents() {
 #                                       confused with "version", the LOCK
 #                                       FORMAT version (schema of this file)
 #     "files": {
-#       "agent/impl.md": { "body_sha256": "<kit source body hash at sync
+#       "agent/cheap-code.md": { "body_sha256": "<kit source body hash at sync
 #                           time, model:/variant: lines stripped>",
 #                          "model": "<model last injected>", "variant": "..." },
 #       "skill/dev-workflow/SKILL.md": { "body_sha256": "..." },
@@ -2550,16 +2548,17 @@ if [[ $UPDATE -eq 1 ]]; then
     esac
   done
   # The "never initialized" precondition only bites when the workflow or
-  # roster component is being synced: an update restricted to another
-  # component needs no agent/ directory (.opencode/ exists, the agent/
-  # subdirectory may not).
-  if [[ $U_WF -eq 1 || $U_ROSTER -eq 1 ]] && [[ ! -d "$AGENT_DST_DIR" ]]; then
-    if [[ $GLOBAL_MODE -eq 1 ]]; then
+  # roster component is being synced. In global mode the roster still needs
+  # its agent/ directory; in project mode the five project agents retired at
+  # P3, so the lock file is the proof of a prior install (not .opencode/agent/).
+  if [[ $U_WF -eq 1 || $U_ROSTER -eq 1 ]]; then
+    if [[ $GLOBAL_MODE -eq 1 && ! -d "$AGENT_DST_DIR" ]]; then
       echo "init: --update --global: '$TARGET' has no agent/ directory — run './init.sh --global' first." >&2
-    else
-      echo "init: --update: '$TARGET' was never initialized with dev-workflow-kit (.opencode/agent/ missing) — run plain init.sh first." >&2
+      exit 1
+    elif [[ $GLOBAL_MODE -ne 1 && ! -f "$LOCK_FILE" ]]; then
+      echo "init: --update: '$TARGET' was never initialized with dev-workflow-kit (lock file missing) — run plain init.sh first." >&2
+      exit 1
     fi
-    exit 1
   fi
   if ! command -v jq >/dev/null 2>&1 || ! command -v shasum >/dev/null 2>&1; then
     echo "init: --update requires jq and shasum (lock-file mechanism)." >&2

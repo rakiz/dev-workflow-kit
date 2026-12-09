@@ -2,7 +2,7 @@
 
 **TL;DR — this repo contains two things:**
 
-1. **A reusable dev-workflow kit with file-based memory** for [opencode](https://opencode.ai) projects (AI agents + CLI). It ships five generic agents (impl, review, explore, design-review, deep), a task-management skill (TODO.md → INPROGRESS.md → CHANGELOG.md), a configurable pre-commit hook, conventions templates and starter files. Every implementation pass is reviewed at commit time (mandatory), and designs are written before code. The skill is [workflow/skill/dev-workflow/SKILL.md](workflow/skill/dev-workflow/SKILL.md); the agents are in [workflow/agent/](workflow/agent/). Adoption: `git clone` + [init.sh](init.sh), run per project. Each project keeps its own `dev-workflow.json` and diverges freely. Everything is copied, never symlinked. `--global` additionally installs a session-level agent roster ([Global roster](#global-roster)).
+1. **A reusable dev-workflow kit with file-based memory** for [opencode](https://opencode.ai) projects (AI agents + CLI). It ships a 19-seat session roster (four tiers cheap/strong/alt/deep plus the arbiter special seat), a task-management skill (TODO.md → INPROGRESS.md → CHANGELOG.md), a configurable pre-commit hook, conventions templates and starter files. Every implementation pass is reviewed at commit time (mandatory), and designs are written before code. The skill is [workflow/skill/dev-workflow/SKILL.md](workflow/skill/dev-workflow/SKILL.md); the roster agents are in [roster/global-agent/](roster/global-agent/). Adoption: `git clone` + [init.sh](init.sh), run per project. Each project keeps its own `dev-workflow.json` and diverges freely. Everything is copied, never symlinked. `--global` additionally installs a session-level agent roster ([Global roster](#global-roster)).
 2. **A model roster** ([roster/models.json](roster/models.json) + [roster/MODELS.md](roster/MODELS.md)). It assigns a model (and reasoning variant) to every seat: orchestration, cheap and strong code, design, and their review gates. Routing rules say who reviews whom; reviews are always cross-family. Each seat has documented fallbacks. The seat-by-seat rationale is in [MODELS.md](roster/MODELS.md). Cheap models do the bulk of the work, expensive models only escalate, and quality is recovered through cross-lineage review.
 
 **Model roster & evaluation results:** see [LEADERBOARD.html](LEADERBOARD.html) — decisions arbitrated on the public ai-model-bench repository.
@@ -26,7 +26,7 @@ cd ~/my-new-project && git init                   # if not already a git repo
 
 What the install actually puts in the project:
 
-- `.opencode/agent/*.md` — the five subagents (`impl`, `review`, `explore`, `design-review`, `deep`), with their default model (and reasoning `variant` where configured) injected from the kit's [models.json](roster/models.json);
+- No project agents: the five legacy project seats retired at P3. The 19-seat roster installs with `--global` (see [Global roster](#global-roster)); its model/variant defaults are injected from [models.json](roster/models.json).
 - `.opencode/skill/dev-workflow/SKILL.md` — the skill driving the TODO → INPROGRESS → CHANGELOG cycle, the companions and the commit checks;
 - `.git/hooks/pre-commit` — the hook running the `dev-workflow.json` checks on every commit;
 - `dev-workflow.json` (project root) — your config: pre-commit checks + paths of the workflow files;
@@ -49,10 +49,10 @@ If the project already tracks work in a differently-named file (e.g. `ROADMAP.md
 Nothing changes about how you start opencode or which primary agent you use — keep using it normally. What the kit changes:
 
 - **The `dev-workflow` skill auto-triggers** (via its frontmatter `description`) whenever the flow gets touched: starting a task, wrapping one up, prepping a commit. No manual invocation, no config wiring — opencode auto-scans `.opencode/skill/`.
-- **The five subagents are not invoked automatically by name.** They are available for your primary agent to delegate to via the `task` tool when appropriate: implementation work → `impl`, then a mandatory `review`; a rabbit hole needing deeper reasoning → `deep`; read-only research → `explore`; an architecture decision before writing code → `design-review`. If your primary agent doesn't naturally reach for them, ask explicitly the first few times (e.g. "use the impl agent for this, then review it").
+- **The roster agents are not invoked automatically by name.** They are available for your primary agent to delegate to via the `task` tool when appropriate: implementation work → `cheap-code`, then a mandatory `cheap-review`; read-only research → `cheap-explore`; an architecture decision before code → `cheap-design-review`; a bounded human-authorized consult → `deep-consult`. If your primary agent doesn't naturally reach for them, ask explicitly the first few times (e.g. "use the cheap-code agent for this, then the cheap-review agent").
 - **Pre-commit checks run automatically** on every `git commit` once the hook is installed — nothing to remember.
 
-Known limitation: the skill does mandate a review-agent pass before any commit (`review`, or `cheap-review` from the global roster — the skill's step 6, 'Before proposing a commit'). However, nothing instructs a primary agent to **prefer** routing implementation work through `impl` + `review` instead of editing files directly itself — outside that commit-time pass, the subagents are described only from their own side (their frontmatter). Two pragmatic options if you want the pipeline enforced more strongly (documented, not automated): say it once at the start of a session, or add a one-line project-level `instructions` entry in the project's own `opencode.json` pointing at the skill/agents.
+Known limitation: the skill does mandate a review-agent pass before any commit (`cheap-review` from the global roster — the skill's step 6, 'Before proposing a commit'). However, nothing instructs a primary agent to **prefer** routing implementation work through `cheap-code` + `cheap-review` instead of editing files directly itself — outside that commit-time pass, the roster agents are described only from their own side (their frontmatter). Two pragmatic options if you want the pipeline enforced more strongly (documented, not automated): say it once at the start of a session, or add a one-line project-level `instructions` entry in the project's own `opencode.json` pointing at the skill/agents.
 
 ## Security
 
@@ -62,7 +62,7 @@ Known limitation: the skill does mandate a review-agent pass before any commit (
 
 The kit's git-write protection is two-layered, and the layers are intentionally different:
 
-1. **Subagents (the 21 kit-shipped agent files) hard-`deny` push**: every `workflow/agent/*.md` and `roster/global-agent/*.md` carries `"*git push*": "deny"` (and `"*git commit*": "ask"`) in its frontmatter. A subagent never pushes — `deny` is a hard block, so an unattended background agent fails fast instead of popping an approval prompt nobody is there to answer.
+1. **Subagents (the 19 kit-shipped roster agents) hard-`deny` push**: every `roster/global-agent/*.md` carries `"*git push*": "deny"` (and `"*git commit*": "ask"`) in its frontmatter. A subagent never pushes — `deny` is a hard block, so an unattended background agent fails fast instead of popping an approval prompt nobody is there to answer.
 2. **The orchestrator (your session) asks**: the push/commit approval lives in YOUR opencode config — the kit never writes `opencode.json(c)`. Recommended global block (the subagent denies above only protect the pipeline; without this block the top-level session is unrestricted):
 
 ```jsonc
@@ -100,7 +100,6 @@ Where each kind of documentation lives, who it is for, and whether it is tracked
 | Roster prompts | roster/global-agent/*.md | yes |
 | Workflow behavior | workflow/skill/*/SKILL.md | yes |
 | File formats | workflow/templates/*.md headers | yes |
-| Project-agent prompts | workflow/agent/*.md until P3 | yes |
 | Release history | CHANGELOG.md | yes |
 | Kit's own development frame | RULES.md, TODO.md, INPROGRESS.md (this repo's own — NOT the shipped templates under workflow/templates/) | yes |
 | Active plan | docs/plans/<name>.md | yes |
@@ -117,12 +116,6 @@ Where each kind of documentation lives, who it is for, and whether it is tracked
 dev-workflow-kit/
 ├── init.sh                  # installs the kit into a target project; --update re-syncs kit-managed files later
 ├── workflow/                # THE PIPELINE PRODUCT (per-project install)
-│   ├── agent/               # 5 opencode agents → .opencode/agent/
-│   │   ├── impl.md          #   default implementer, always followed by a review
-│   │   ├── review.md        #   read-only review, minor/major findings
-│   │   ├── explore.md       #   read-only codebase exploration
-│   │   ├── design-review.md #   approach critique before writing code
-│   │   └── deep.md          #   bounded deep consult, human-authorized only
 │   ├── skill/dev-workflow/  # opencode skill → .opencode/skill/dev-workflow/
 │   │   └── SKILL.md         #   TODO/INPROGRESS/CHANGELOG cycle, conventions, companions, commit, periodic review
 │   ├── hooks/pre-commit.sh  # pre-commit hook driven by dev-workflow.json
@@ -142,23 +135,27 @@ dev-workflow-kit/
 ├── roster/                  # THE MODEL ROSTER PRODUCT (who runs what)
 │   ├── models.json          # default model (+ reasoning variant) per agent — single source of truth
 │   ├── MODELS.md            # why each default model was chosen + replacement guide
-│   └── global-agent/        # 17 session-roster agents → ~/.config/opencode/agent/ via --global (see "Global roster")
+│   └── global-agent/        # 19 session-roster agents → ~/.config/opencode/agent/ via --global (see "Global roster")
 │       ├── cheap-code.md                        #   default cheap implementer, large-context work
 │       ├── cheap-design.md                      #   cheap design producer — approach doc before code
 │       ├── cheap-design-review.md               #   read-only design critique before code
 │       ├── cheap-mech.md                        #   small mechanical edits
 │       ├── cheap-review.md                      #   read-only cross-lineage review of cheap-code
+│       ├── cheap-explore.md                     #   read-only codebase exploration (cheap tier)
 │       ├── strong-code.md                       #   strong escalation rung (inkling-2-small), rare
-│       ├── strong-code-alternative.md           #   cross-vendor escalation implementer
-│       ├── strong-code-alternative2.md          #   terminal impl rung, before human
+│       ├── alt-code.md                          #   fresh-family escalation implementer
+│       ├── deep-code.md                         #   terminal impl rung, before human
 │       ├── strong-design.md                     #   strong design rung (minimax-m3p1-flash @max), hard architectures
-│       ├── strong-design-alternative.md         #   cross-vendor design escalation
-│       ├── strong-design-alternative2.md        #   terminal design rung, before human
+│       ├── alt-design.md                        #   fresh-family design escalation
+│       ├── deep-design.md                       #   terminal design rung, before human
 │       ├── strong-design-review.md              #   read-only cross-lineage critique of strong-design
-│       ├── strong-design-review-alternative.md  #   cross-vendor design-review escalation
+│       ├── alt-design-review.md                 #   cross-vendor design-review escalation
 │       ├── strong-review.md                     #   read-only cross-lineage review of strong-code
-│       ├── strong-review-alternative.md         #   reviews strong-code-alternative output from a different lineage, deeper re-review
-│       └── strong-review-alternative2.md        #   terminal read-only audit (fresh family)
+│       ├── alt-review.md                        #   fresh-family review escalation
+│       ├── deep-review.md                       #   terminal read-only audit (fresh family)
+│       ├── deep-consult.md                      #   human-authorized bounded advisor, off the ladder
+│       ├── arbiter.md                           #   special seat: admissible contested-major rulings
+│       └── (deep-design-review is a vacant key with no file — the ladder stops)
 ├── LEADERBOARD.html         # model roster snapshot + public bench links (seat decisions, rationale)
 ├── VERSION                  # kit version (single line)
 ├── docs/                      # improvement plan + design-review material
@@ -191,7 +188,6 @@ The script locates the kit by its own location (`dirname "$0"`); the target is t
 
 | Source | Destination | Behavior |
 |---|---|---|
-| `workflow/agent/*.md` | `.opencode/agent/` | copied if absent; if present and **different** from the kit → kept + warning (local customization preserved) |
 | `workflow/skill/dev-workflow/` | `.opencode/skill/dev-workflow/` | same |
 | [workflow/hooks/pre-commit.sh](workflow/hooks/pre-commit.sh) | `.git/hooks/pre-commit` | installed if absent; if a **different** hook exists → copied as `pre-commit.dev-workflow-kit`, manual merge |
 | `workflow/templates/dev-workflow.json` | project root | copied **only if absent**; on a fresh copy the companions setting is auto-detected (`--companions=on|off` to override) |
@@ -202,12 +198,12 @@ The script locates the kit by its own location (`dirname "$0"`); the target is t
 
 ## Global roster
 
-`./init.sh --global` installs the kit's **session roster** — seventeen general-purpose agents (`cheap-code`, `cheap-design`, `cheap-design-review`, `cheap-mech`, `cheap-review`, `strong-code`, `strong-code-alternative`, `strong-code-alternative2`, `strong-design`, `strong-design-alternative`, `strong-design-alternative2`, `strong-design-review`, `strong-design-review-alternative`, `strong-review`, `strong-review-alternative`, `strong-review-alternative2`, `deep`) — into your opencode **user-level** config directory, so they are available in every session, in every project. Their roles and cost rationale are documented in [MODELS.md](roster/MODELS.md) ("Two scopes" and the global-roster section).
+`./init.sh --global` installs the kit's **session roster** — nineteen seats (`cheap-code`, `cheap-design`, `cheap-design-review`, `cheap-mech`, `cheap-review`, `cheap-explore`, `strong-code`, `alt-code`, `deep-code`, `strong-design`, `alt-design`, `deep-design`, `strong-design-review`, `alt-design-review`, `strong-review`, `alt-review`, `deep-review`, `deep-consult`, `arbiter`) — into your opencode **user-level** config directory, so they are available in every session, in every project. Their roles and cost rationale are documented in [MODELS.md](roster/MODELS.md) (the tier grid and the "One scope" section).
 
 - **Destination**: `${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}/agent/`. There is no `.opencode/` level here, unlike project mode — the config directory's `agent/` subdirectory *is* the agent directory. Set `OPENCODE_CONFIG_DIR` to target another config directory (created if absent); it is honored by `--global` only.
 - **Models** come from the `"global"` section of the kit's [models.json](roster/models.json), through the same injection and availability-menu machinery as project mode. The lock file is `${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}/.dev-workflow-kit-lock.json` — a separate file from any project's lock, same schema, so the two scopes sync independently with `--update --global`.
 - **Migration from an inline roster**: if your `opencode.json(c)` defines agents in an inline `"agent"` block, those entries **shadow** the kit-managed files (inline config wins over agent files — the agent would keep running from the jsonc, not from the kit). `init.sh --global` detects every inline entry whose name matches a roster agent (a JSONC-aware parse, best effort) and warns insistently; it never edits the jsonc itself. Removing the inline roster entries by hand (keeping non-roster overrides like `build`/`plan`) is the migration step that makes the kit the single source of truth again.
-- **Project wins**: when a name exists both globally and in a project installed by the kit, the project-level agent takes precedence in that project — this is wanted: the global roster is the fallback for projects (or ad-hoc work) without the kit's pipeline, and the roster agents' descriptions say so.
+- **One scope**: the five project agents retired at P3, so the global roster is the only kit-shipped agent set. It is available in every session, including ad-hoc work without an installed project pipeline; any same-named agent you define yourself in a project or in `opencode.json(c)` stays yours.
 
 Nothing project-specific is touched by `--global`: no skill, no pre-commit hook, no `dev-workflow.json`, no rule/convention files — and no git repo is required (the config directory is not one). `--with-rules` and `--companions` have no effect with `--global` (a warning says so).
 
@@ -341,7 +337,7 @@ The `--update` mechanics are described above; the safe *procedure* around them i
 
 ## Customizing the agents
 
-The `workflow/agent/*.md` files are standard opencode agents (frontmatter `description`, `mode`, `model`, `variant`, `permission`). The `model` line (and `variant` where configured) is injected at install time from [roster/models.json](roster/models.json) — change the defaults there, not in the agent files.
+The `roster/global-agent/*.md` files are standard opencode agents (frontmatter `description`, `mode`, `model`, `variant`, `permission`). The `model` line (and `variant` where configured) is injected at install time from [roster/models.json](roster/models.json) — change the defaults there, not in the agent files.
 
 ## License
 

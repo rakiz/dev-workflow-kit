@@ -7,10 +7,10 @@
 # global roster runs with OPENCODE_CONFIG_DIR pointed at a fresh temp dir, and
 # the project install runs in a fresh git repo. Checks:
 #   1. global: fresh install -> --update twice -> --doctor; afterwards exactly
-#      17 agents, a lock file, no *.dev-workflow-kit-new/-prev sibling and no
-#      backup directory (a clean install must leave none of them behind);
+#      the kit roster (19 agents), a lock file, no *.dev-workflow-kit-new/-prev
+#      sibling and no backup directory (a clean install must leave none);
 #   2. project: fresh install -> --update twice -> --doctor, same assertions
-#      (the workflow agents and skill, no siblings, no backups);
+#      (the skill, no siblings, no backups — the project agents retired at P3);
 #   3. _lock_key_kind: a table of accepted and refused key shapes, extracted
 #      from init.sh (one implementation, not a copy), newline keys included;
 #   4. an out-of-pattern key with a newline, planted in the global lock, is
@@ -97,7 +97,7 @@ else
   nl=$'\n'
   table=(
     "agent/cheap-code.md|agent"
-    "agent/deep.md|agent"
+    "agent/alt-code.md|agent"
     "skill/dev-workflow/SKILL.md|skill"
     "skill/scratch-workflow/extra/x.md|skill"
     "command/apprentice.md|command"
@@ -366,19 +366,18 @@ grep -q "pre-commit hook: path traverses a symlink" "$TMP_ROOT/last.out" && ok "
 [[ -z "$(ls -A "$HSOUT")" ]] && ok "hooks link: nothing written through the symlinked hooks dir" || bad "hooks link: files written outside"
 
 echo "== 12. checkpoint clause: one path template, one marker template (drift guard)"
-# The canonical forms live here (one copy for the check): every one of the seven
-# prompts must carry them byte-identically, and SKILL.md §7 must carry the same
-# marker. A divergent copy in any of them fails the check.
+# The canonical forms live here (one copy for the check): every one of the five
+# prompts that must carry them (the project agents retired at P3) carries them
+# byte-identically, and SKILL.md §7 must carry the same marker. A divergent copy
+# in any of them fails the check.
 CKPT_PATH_TPL='${TMPDIR:-/tmp}/dwk-checkpoints/<project-dir-name>-<task-slug>-<attempt-id>.md'
 CKPT_MARKER_TPL='attempt <attempt-id> | <task-slug> | <project-dir-name>'
 CKPT_PROMPTS=(
-  "workflow/agent/impl.md"
-  "workflow/agent/deep.md"
   "roster/global-agent/cheap-code.md"
   "roster/global-agent/cheap-mech.md"
   "roster/global-agent/strong-code.md"
-  "roster/global-agent/strong-code-alternative.md"
-  "roster/global-agent/strong-code-alternative2.md"
+  "roster/global-agent/alt-code.md"
+  "roster/global-agent/deep-code.md"
 )
 ckpt_problems=""
 for f in "${CKPT_PROMPTS[@]}"; do
@@ -396,7 +395,7 @@ skill7="$(awk '/^## 7\./,/^## 8\./' "$KIT_DIR/workflow/skill/dev-workflow/SKILL.
 [[ "$skill7" == *"$CKPT_MARKER_TPL"* ]] || ckpt_problems="$ckpt_problems"$'\n'"    SKILL.md 7: marker template missing"
 [[ "$skill7" == *"$CKPT_PATH_TPL"* ]] || ckpt_problems="$ckpt_problems"$'\n'"    SKILL.md 7: path template missing"
 if [[ -z "$ckpt_problems" ]]; then
-  ok "ckpt: 7 prompts + SKILL.md 7 carry one path template and one marker template"
+  ok "ckpt: 5 prompts + SKILL.md 7 carry one path template and one marker template"
 else
   bad "ckpt: the checkpoint clause diverged:$ckpt_problems"
 fi

@@ -1,7 +1,7 @@
 ---
 # Model and model family are injected at install time by init.sh from the kit's models.json.
 mode: subagent
-description: "Read-only review of cheap-code's implementation output, from a different model lineage (not a capability hierarchy — a genuinely different perspective on the same code). Classify findings as minor (send back to cheap-code to fix) or major (escalate to strong-code; strong-code-alternative only after strong-code has failed or expressed doubt). If the project ships the kit's pipeline agents (`.opencode/agent/`), prefer those — you are the fallback for projects and ad-hoc work without them."
+description: "Read-only review of cheap-code's implementation output, from a different model lineage (not a capability hierarchy — a genuinely different perspective on the same code). Classify findings as minor (send back to cheap-code to fix) or major (escalate to strong-code; alt-code only after strong-code has failed or expressed doubt). If the project ships the kit's pipeline agents (`.opencode/agent/`), prefer those — you are the fallback for projects and ad-hoc work without them."
 permission:
   edit: deny
   bash:
@@ -52,7 +52,7 @@ Group the report under three visible axes; each axis ends with an explicit `revi
 Sort each finding:
 
 - **minor**: localized mistake, obvious fix — send back to the implementer with the expected fix. A number restated outside its home artifact is a minor finding: replace the copy by a reference — not a request to re-sync the copies.
-- **major**: risk of breakage beyond the change, security flaw, architecture problem — escalate to strong-code; strong-code-alternative only after strong-code has failed or expressed doubt.
+- **major**: risk of breakage beyond the change, security flaw, architecture problem — escalate to strong-code; alt-code only after strong-code has failed or expressed doubt.
 
 Optional, exceptional: for a large or high-risk diff (your judgment; state the trigger in the report), you may dispatch bounded contract and standards sub-reviews in parallel against the same immutable snapshot, keeping the single correctness review yourself; deduplicate, then rank all findings by severity. One reviewer remains the norm — do not parallelize routine reviews.
 
