@@ -86,7 +86,7 @@ const sessionsSeen = new Set();
 const sessionMeta = new Map();
 
 // ---- child context telemetry -------------------------------------------------
-const USAGE_DEFAULTS = { child_context_cap: 100000, child_context_hard_cap: 200000 };
+const USAGE_DEFAULTS = { child_context_cap: 100000, child_context_hard_cap: 300000 };
 const configCache = new Map(); // project root -> usage config
 function usageConfig(root) {
   if (!root) return USAGE_DEFAULTS;

@@ -121,45 +121,45 @@ await call("R", { input: 500000 });
 await sess("PX", undefined, PROJ_DEFAULT);
 for (let i = 0; i < 10; i++) { await sess(`X${i}`, "PX", PROJ_DEFAULT); await call(`X${i}`, { input: 1000 }); }
 
-// Breaker (model "hb" keeps these out of the p/m stats row). Default hard cap 200k.
-// H1: 250k trips it (rising edge over 200k), 50k drops, 260k re-crosses: abort once only.
+// Breaker (model "hb" keeps these out of the p/m stats row). Default hard cap 300k.
+// H1: 350k trips it (rising edge over 300k), 50k drops, 360k re-crosses: abort once only.
 await sess("H1", "P", PROJ_DEFAULT);
-await call("H1", { input: 250000 }, 0, "hb");
+await call("H1", { input: 350000 }, 0, "hb");
 const abortsAfterH1 = abortCalls.filter((id) => id === "H1").length;
 await call("H1", { input: 50000 }, 0, "hb");
-await call("H1", { input: 260000 }, 0, "hb");
+await call("H1", { input: 360000 }, 0, "hb");
 // HF: the abort RESOLVES { error } (real failure). The flag is still set, the failure is logged.
 fakeClient.mode = "error";
 await sess("HF", "P", PROJ_DEFAULT);
-await call("HF", { input: 250000 }, 0, "hb");
+await call("HF", { input: 350000 }, 0, "hb");
 await call("HF", { input: 30000 }, 0, "hb");
 // HR: the abort REJECTS (real failure with throwOnError: true). Flag set, logged, not rethrown.
 fakeClient.mode = "reject";
 await sess("PB", undefined, PROJ_DEFAULT); // parent of HR/HT/K: keeps P at 8 children (under the dispatch threshold)
 await sess("HR", "PB", PROJ_DEFAULT);
-await call("HR", { input: 250000 }, 0, "hb");
+await call("HR", { input: 350000 }, 0, "hb");
 fakeClient.mode = null;
 // HT: the abort throws synchronously (belt). Same contract: flag set, logged, nothing thrown.
 fakeClient.mode = "throw";
 await sess("HT", "PB", PROJ_DEFAULT);
-await call("HT", { input: 250000 }, 0, "hb");
+await call("HT", { input: 350000 }, 0, "hb");
 fakeClient.mode = null;
 // U: a session that never emitted session.created (e.g. the orchestrator's own session
 // after a plugin reload). Crossing the hard cap must NOT abort it.
-await call("U", { input: 250000 }, 0, "hb");
-await call("U", { input: 260000 }, 0, "hb");
+await call("U", { input: 350000 }, 0, "hb");
+await call("U", { input: 360000 }, 0, "hb");
 // HL: project hard cap 50k is below the 100k soft cap, so the effective hard cap is 100k:
 // 90k must not trip it, 120k must.
 await sess("HL", "P", PROJ_HARD);
 await call("HL", { input: 90000 }, 0, "hb");
 const abortsAfterHL90 = abortCalls.filter((id) => id === "HL").length;
 await call("HL", { input: 120000 }, 0, "hb");
-// K: unknown at the crossing (250k, then 260k, no session.created yet), known later.
+// K: unknown at the crossing (350k, then 360k, no session.created yet), known later.
 // The rising edge was consumed while unknown, so the late-known child must NOT abort
 // (documented exclusion). Its soft-cap evidence (ctx_peak) must still be recorded.
-await call("K", { input: 250000 }, 0, "hb");
+await call("K", { input: 350000 }, 0, "hb");
 await sess("K", "PB", PROJ_DEFAULT);
-await call("K", { input: 260000 }, 0, "hb");
+await call("K", { input: 360000 }, 0, "hb");
 // A root with a huge call never aborts (R above; re-checked here at the end).
 
 // ---- read back ---------------------------------------------------------------
@@ -191,7 +191,7 @@ check("session records still written (parent link kept)", recs.some((r) => r.t =
 // Breaker checks.
 const h1 = msgsOf("H1");
 check("breaker: child crossing hard cap aborts EXACTLY once", abortsAfterH1 === 1 && abortCalls.filter((id) => id === "H1").length === 1, `after first trip ${abortsAfterH1}, total ${abortCalls.filter((id) => id === "H1").length}`);
-check("breaker: second crossing (260k after a drop) does not re-abort", abortCalls.filter((id) => id === "H1").length === 1);
+check("breaker: second crossing (360k after a drop) does not re-abort", abortCalls.filter((id) => id === "H1").length === 1);
 check("breaker: ctx_breaker = 1 on every record from the trip on", h1.length === 3 && h1.every((r) => r.ctx_breaker === 1), h1.map((r) => r.ctx_breaker).join());
 check("breaker: no ctx_breaker before any trip (C1)", msgsOf("C1").every((r) => !("ctx_breaker" in r)));
 check("breaker: root sessions never aborted (only H* children)", abortCalls.length > 0 && abortCalls.every((id) => id.startsWith("H")), abortCalls.join());
@@ -200,7 +200,7 @@ const errLog = existsSync(join(DATA, "errors.log")) ? readFileSync(join(DATA, "e
 check("breaker: resolved {error} abort (belt: unreachable with real client) is logged (HF)", abortCalls.filter((id) => id === "HF").length === 1 && errLog.includes("session HF") && errLog.includes("HttpError"));
 check("breaker: REJECTED abort is logged (HR) and not rethrown (process survives)", abortCalls.filter((id) => id === "HR").length === 1 && errLog.includes("fake abort reject") && msgsOf("HR").every((r) => r.ctx_breaker === 1));
 check("breaker: rising edge consumed while unknown (K known later): ZERO aborts", abortCalls.filter((id) => id === "K").length === 0);
-check("breaker: K known later still records ctx_peak 260000 (soft-cap suspect rule)", msgsOf("K").length === 2 && last("K").ctx_peak === 260000 && last("K").ctx_crossings === 1, `${last("K").ctx_peak}/${last("K").ctx_crossings}`);
+check("breaker: K known later still records ctx_peak 360000 (soft-cap suspect rule)", msgsOf("K").length === 2 && last("K").ctx_peak === 360000 && last("K").ctx_crossings === 1, `${last("K").ctx_peak}/${last("K").ctx_crossings}`);
 check("breaker: thrown abort (belt) is logged (HT), not rethrown", abortCalls.filter((id) => id === "HT").length === 1 && errLog.includes("fake abort throw"));
 check("breaker: abort requests throwOnError: true (real failures surface)", abortOpts.length > 0 && abortOpts.every((o) => o.throwOnError === true));
 check("breaker: unknown session (no session.created) crossing hard cap: ZERO aborts", abortCalls.filter((id) => id === "U").length === 0);
@@ -221,9 +221,9 @@ const cols = groupRow ? groupRow.trim().split(/\s+/).slice(-4) : [];
 check("stats --context: group peak/compact/cross/break = 150000/4/6/0", cols.join("/") === "150000/4/6/0", cols.join("/"));
 const hbRow = out.split("\n").find((l) => l.startsWith("p/hb"));
 const hbCols = hbRow ? hbRow.trim().split(/\s+/).slice(-4) : [];
-// Trips: H1, HF, HT, HR, HL = break 5. peak 260000 (H1). compact: H1 1 + HF 1 = 2.
-// cross: H1 2 + HF 1 + HT 1 + HR 1 + HL 1 + U 1 + K 1 = 8 (U: 250k rise only; K: 250k rise only).
-check("stats --context: breaker group p/hb = 260000/2/8/5", hbCols.join("/") === "260000/2/8/5", hbCols.join("/"));
+// Trips: H1, HF, HT, HR, HL = break 5. peak 360000 (H1). compact: H1 1 + HF 1 = 2.
+// cross: H1 2 + HF 1 + HT 1 + HR 1 + HL 1 + U 1 + K 1 = 8 (U: 350k rise only; K: 350k rise only).
+check("stats --context: breaker group p/hb = 360000/2/8/5", hbCols.join("/") === "360000/2/8/5", hbCols.join("/"));
 check("stats --context: dispatch note for PX (10 children)", out.includes("parent session PX dispatched 10 child session(s)"));
 check("stats --context: no dispatch note for P (8 children, under 10)", !out.includes("parent session P dispatched"));
 check("stats --context: dispatch_threshold 3 fires for PD (3 children)", out.includes("parent session PD dispatched 3 child session(s)") && out.includes("usage.dispatch_threshold 3"));
