@@ -106,7 +106,7 @@ Where each kind of documentation lives, who it is for, and whether it is tracked
 | Finished plans/proposals | docs/history/ (frozen) | yes |
 | Roster & bench decisions | LEADERBOARD.html (roster snapshot + links to the public bench) | yes |
 | Autonomous-run contract | workflow/skill/scratch-workflow/SKILL.md (brief/loop/retro, substitution, rules R1-R3) | yes |
-| Standing pre-authorizations | roster/templates/PREAUTH.md → `${CONFIG}/PREAUTH.md` (install wiring: P3 step 10) | yes |
+| Standing pre-authorizations | roster/templates/PREAUTH.md → `${CONFIG}/PREAUTH.md` (installed by `--global`, copy-if-absent; never overwritten — owner-managed after first install) | yes |
 | Owner journal/backlog | scratch/AUTONOMOUS-RUN-journal.md (owner journal, gitignored); scratch/ (backlog, gitignored) | no |
 | Usage data | ~/.local/share/dev-workflow-kit/usage/ (data, outside every repo) | no |
 

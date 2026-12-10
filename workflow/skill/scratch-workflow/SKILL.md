@@ -11,8 +11,10 @@ the owner hands off as a complete autonomous brief.
 
 Section numbers below are kept from the original `AUTONOMOUS-RUN.md` contract so
 dated journal and history citations still resolve. §4 (standing pre-authorizations)
-now lives in the `PREAUTH.md` template; §5-§6 (journal, anti-patterns) belong to
-the owner in `scratch/AUTONOMOUS-RUN-journal.md` (gitignored, never in the kit).
+now lives in the `PREAUTH.md` template (installed by `--global` to `${CONFIG}/`,
+copy-if-absent; never overwritten — owner-managed after first install); §5-§6
+(journal, anti-patterns) belong to the owner in
+`scratch/AUTONOMOUS-RUN-journal.md` (gitignored, never in the kit).
 
 ## 1. The brief (owner, at hand-off)
 
@@ -27,7 +29,9 @@ A run is autonomous when the brief answers ALL of:
   commits (how many), spend caps, touchable vs protected paths (e.g. `roster/`
   stays owner-gated unless listed). **Push is never pre-authorized**: it stays
   `ask`, one explicit authorization per push (V2 D2). Standing choices are
-  recorded in the `PREAUTH.md` template (installed to `${CONFIG}/`), one per run.
+  recorded in the `PREAUTH.md` template (installed by `--global` to `${CONFIG}/`,
+  copy-if-absent; never overwritten — owner-managed after first install), one
+  per run.
 - **Human gates** — the short list of decisions that stop the run and wait
   (roster changes, budget overrun, scope change). Everything else is the
   agent's to decide, act on, and log.

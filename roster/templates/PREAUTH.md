@@ -3,8 +3,8 @@
 <!-- Owner fills this once; the agent reads it at every autonomous run.
      Template source: roster/templates/PREAUTH.md. Intended install destination:
      ${CONFIG}/PREAUTH.md (${OPENCODE_CONFIG_DIR:-~/.config/opencode}/PREAUTH.md).
-     Global install wiring lands with the global-deploy step (P3 step 10); until
-     then this template is shipped as source and copied by hand.
+     Installed by --global (copy-if-absent; never overwritten — owner-managed
+     after first install).
 
      Only tick what the owner truly grants in advance. Anything unticked stays
      `ask`. The brief (scratch-workflow skill §1) can add per-run grants; it

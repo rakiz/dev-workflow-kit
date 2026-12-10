@@ -148,6 +148,13 @@
 #     string-aware JSONC->jq pass) and warns insistently, but NEVER edits
 #     the jsonc — removing the inline entries is the user's manual
 #     migration step (README, "Global roster").
+#   - PREAUTH.md: roster/templates/PREAUTH.md is copied to
+#     ${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}/PREAUTH.md ONLY when
+#     absent; an existing file is kept (owner-managed), never overwritten.
+#     It deliberately has NO lock key: --update/--migrate sync only
+#     lock-tracked files, so the owner's edits are never auto-synced afterwards.
+#     The copy-if-absent check is the sole mechanism (idempotent across runs);
+#     --doctor reports presence as information, never as drift.
 #   - Combinable with --update: the same lock-driven three-way sync as the
 #     project agents, for the roster files only.
 
@@ -853,6 +860,34 @@ copy_if_absent() {
     mkdir -p "$(dirname "$dst")"
     cp "$src" "$dst"
     copied+=("$label")
+  fi
+}
+
+# preauth_install : install the standing pre-authorizations template on a
+# FRESH global install only. Copy-if-absent, never overwrite: the file becomes
+# owner-managed after the first copy. No lock key (see the --global header):
+# --update/--migrate sync only lock-tracked files, so no later run auto-syncs
+# or stomps the owner's edits; this absent-check is the sole mechanism and is
+# idempotent across repeated --global runs.
+preauth_install() {
+  local src="$KIT_DIR/roster/templates/PREAUTH.md" dst="$TARGET/PREAUTH.md"
+  if [[ ! -f "$src" ]]; then
+    warnings+=("PREAUTH.md: kit source ${src#$KIT_DIR/} missing — not installed")
+    return 0
+  fi
+  if [[ -f "$dst" ]]; then
+    skipped+=("PREAUTH.md kept (owner-managed)")
+    return 0
+  fi
+  if _path_has_symlink "$TARGET" "$dst"; then
+    warnings+=("PREAUTH.md: path traverses a symlink; not written, no file touched")
+    return 0
+  fi
+  mkdir -p "$(dirname "$dst")"
+  if cp "$src" "$dst"; then
+    copied+=("PREAUTH.md installed")
+  else
+    warnings+=("PREAUTH.md: could not copy ${src#$KIT_DIR/} to ${dst#$TARGET/}")
   fi
 }
 
@@ -2532,6 +2567,17 @@ run_doctor() {
     _doc_drift "roster: generated roster artifacts differ from models.json — run roster/build.sh (the --global deploy refuses until then): ${_rmsg%%$'\n'*}"
   fi
 
+  # PREAUTH.md is owner-managed (copy-if-absent at install, no lock key, no
+  # auto-sync). Its state is informational: absence is NOT drift and no
+  # --update repairs it — the owner copies the template or runs --global.
+  if [[ $GLOBAL_MODE -eq 1 ]]; then
+    if [[ -f "$TARGET/PREAUTH.md" ]]; then
+      _doc_info "PREAUTH.md present (owner-managed; never auto-synced)"
+    else
+      _doc_info "PREAUTH.md absent: the standing pre-authorizations template is not installed (copy roster/templates/PREAUTH.md or run --global)"
+    fi
+  fi
+
   # Project mode: a parked pre-commit hook the kit installed beside a foreign one.
   if [[ $GLOBAL_MODE -eq 0 ]] && git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1; then
     hooks="$(git -C "$TARGET" rev-parse --git-path hooks)"
@@ -2804,6 +2850,12 @@ fi
 # local customization is never silently overwritten).
 # NOTE: command delivery is per-file (apprentice only); a second core command means extending the install/update/lock/doctor sites + self_check entries (or looping over command/*.md sources).
 copy_sync "$COMMAND_SRC_DIR/apprentice.md" "$COMMAND_DST_DIR/apprentice.md" "command/apprentice.md"
+# Standing pre-authorizations (global only): copy-if-absent, owner-managed.
+# Plain --update exits above, before this install block, and PREAUTH.md has no
+# lock key or other copy on the update path — so --update cannot stomp it.
+if [[ $GLOBAL_MODE -eq 1 ]]; then
+  preauth_install
+fi
 if [[ $GLOBAL_MODE -eq 0 ]]; then
   if [[ $HAS_WF -eq 1 ]]; then
     copy_sync "$KIT_DIR/workflow/skill/dev-workflow/SKILL.md" "$TARGET/.opencode/skill/dev-workflow/SKILL.md" "skill/dev-workflow/SKILL.md"
